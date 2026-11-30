@@ -1,0 +1,230 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+namespace JazzpunkCoop
+{
+    public class PlayerState
+    {
+        public int Id; public string Level = ""; public Vector3 Pos; public float Yaw, Pitch; public float ReceivedAt;
+    }
+
+    // Session: host-authoritative level, everyone sends own transform at 20 Hz, host relays.
+    public class Coop : MonoBehaviour
+    {
+        public static Coop I;
+        public Net Net;
+        public string Name = "player";
+        public bool MenuReady;
+        public Bot Bot;
+        public readonly Dictionary<int, PlayerState> Remote = new Dictionary<int, PlayerState>();
+        public readonly Dictionary<int, Puppet> Puppets = new Dictionary<int, Puppet>();
+        public readonly Dictionary<int, string> Names = new Dictionary<int, string>();
+        string _hostLevel; // client: level the host is in
+        public string HostLevel { get { return _hostLevel; } }
+        float _nextSend;
+        PlayerController _pc; Camera _cam;
+        const float SendInterval = 0.05f;
+
+        void Awake()
+        {
+            I = this;
+            string[] a = Environment.GetCommandLineArgs();
+            string join = null, bind = null; int hostPort = -1;
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (a[i] == "-coopNoReplay") Interactions.NoReplay = true;
+                if (i + 1 >= a.Length) continue;
+                if (a[i] == "-coopHost") hostPort = int.Parse(a[i + 1]);
+                if (a[i] == "-coopJoin") join = a[i + 1];
+                if (a[i] == "-coopName") Name = a[i + 1];
+                if (a[i] == "-coopBind") bind = a[i + 1];
+            }
+            if (hostPort < 0 && join == null) { Plugin.Log.LogInfo("COOP off (no -coopHost/-coopJoin)"); return; }
+            Net = new Net();
+            try
+            {
+                if (hostPort >= 0) { Net.Host(hostPort, bind); Names[0] = Name; Plugin.Log.LogInfo("COOP hosting on " + hostPort); }
+                else
+                {
+                    int c = join.LastIndexOf(':');
+                    Net.Join(join.Substring(0, c), int.Parse(join.Substring(c + 1)), Name);
+                    Plugin.Log.LogInfo("COOP joining " + join);
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogError("COOP start failed: " + e.Message); Net = null; }
+        }
+
+        void OnApplicationQuit() { if (Net != null) Net.Close(); }
+
+        void OnLevelWasLoaded(int idx)
+        {
+            _pc = null; _cam = null;
+            ObjectId.OnLevelLoaded();
+            HumanModel.TryHarvest();
+            foreach (var p in Puppets.Values) if (p) Destroy(p.gameObject);
+            Puppets.Clear();
+            if (Net != null && Net.IsHost) SendLevel();
+        }
+
+        void SendNames()
+        {
+            var copy = new Dictionary<int, string>(Names);
+            Net.Broadcast(Net.Build(MsgType.Names, w => { w.Write(copy.Count); foreach (var kv in copy) { w.Write(kv.Key); w.Write(kv.Value); } }), -1);
+        }
+
+        void SendLevel()
+        {
+            string lvl = Application.loadedLevelName;
+            Net.Broadcast(Net.Build(MsgType.Level, w => w.Write(lvl)), -1);
+            Plugin.Log.LogInfo("COOP host level -> " + lvl);
+        }
+
+        void Update()
+        {
+            if (Net == null) return;
+            foreach (var m in Net.Drain()) Handle(m);
+
+            // Client: follow the host's level once the game has booted to the menu.
+            if (!Net.IsHost && MenuReady && _hostLevel != null && _hostLevel != Application.loadedLevelName && !Application.isLoadingLevel)
+            {
+                Plugin.Log.LogInfo("COOP following host to " + _hostLevel);
+                LevelSync.AllowLocalLoad = true;
+                try { Application.LoadLevel(_hostLevel); } finally { LevelSync.AllowLocalLoad = false; }
+            }
+
+            if (Time.realtimeSinceStartup >= _nextSend && Net.LocalId >= 0)
+            {
+                _nextSend = Time.realtimeSinceStartup + SendInterval;
+                var st = LocalState();
+                if (st != null) Net.Broadcast(EncodeState(st), -1);
+            }
+            UpdatePuppets();
+        }
+
+        public PlayerController LocalPlayer
+        {
+            get { if (!_pc) { _pc = FindObjectOfType(typeof(PlayerController)) as PlayerController; _cam = Camera.main; } return _pc; }
+        }
+
+        public PlayerState LocalState()
+        {
+            var pc = LocalPlayer;
+            if (!pc) return null;
+            var t = pc.transform;
+            return new PlayerState
+            {
+                Id = Net.LocalId, Level = Application.loadedLevelName, Pos = t.position, Yaw = t.eulerAngles.y,
+                Pitch = _cam ? _cam.transform.localEulerAngles.x : 0f
+            };
+        }
+
+        static byte[] EncodeState(PlayerState s)
+        {
+            return Net.Build(MsgType.State, w =>
+            {
+                w.Write(s.Id); w.Write(s.Level);
+                w.Write(s.Pos.x); w.Write(s.Pos.y); w.Write(s.Pos.z); w.Write(s.Yaw); w.Write(s.Pitch);
+            });
+        }
+
+        void Handle(Msg m)
+        {
+            var r = new BinaryReader(new MemoryStream(m.Body));
+            switch (m.Type)
+            {
+                case MsgType.Hello:
+                    if (!Net.IsHost) break;
+                    {
+                        string n = r.ReadString(); Names[m.From] = n;
+                        var peer = Net.FindClient(m.From);
+                        string lvl = Application.loadedLevelName;
+                        int id = m.From;
+                        Net.Send(peer, MsgType.Welcome, w => { w.Write(id); w.Write(lvl); });
+                        Plugin.Log.LogInfo("COOP player " + id + " (" + n + ") joined");
+                        SendNames();
+                    }
+                    break;
+                case MsgType.Welcome:
+                    Net.SetLocalId(r.ReadInt32()); _hostLevel = r.ReadString();
+                    Plugin.Log.LogInfo("COOP welcomed as " + Net.LocalId + ", host in " + _hostLevel);
+                    break;
+                case MsgType.Names:
+                    if (Net.IsHost) break;
+                    {
+                        int count = r.ReadInt32();
+                        for (int i = 0; i < count; i++) { int id = r.ReadInt32(); string nm = r.ReadString(); Names[id] = nm; }
+                        foreach (var kv in Puppets) { string nm; if (kv.Value && Names.TryGetValue(kv.Key, out nm)) kv.Value.SetName(nm); }
+                    }
+                    break;
+                case MsgType.Level:
+                    _hostLevel = r.ReadString();
+                    Plugin.Log.LogInfo("COOP host moved to " + _hostLevel);
+                    break;
+                case MsgType.State:
+                    {
+                        var s = new PlayerState
+                        {
+                            Id = r.ReadInt32(), Level = r.ReadString(),
+                            Pos = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()), Yaw = r.ReadSingle(), Pitch = r.ReadSingle(),
+                            ReceivedAt = Time.realtimeSinceStartup
+                        };
+                        if (Net.IsHost)
+                        {
+                            if (s.Id != m.From) break; // clients may only speak for themselves
+                            Net.Broadcast(EncodeState(s), m.From);
+                        }
+                        if (s.Id == Net.LocalId) break;
+                        Remote[s.Id] = s;
+                    }
+                    break;
+                case MsgType.Interact:
+                case MsgType.InteractRequest:
+                case MsgType.Checkpoint:
+                    Interactions.Handle(this, m, r);
+                    break;
+                case MsgType.LevelRequest:
+                    LevelSync.HandleRequest(this, m, r);
+                    break;
+                case MsgType.Leave:
+                    Plugin.Log.LogInfo("COOP peer " + m.From + " left (" + Net.LastError + ")");
+                    if (Net.IsHost) { Remove(m.From); Names.Remove(m.From); SendNames(); }
+                    else Plugin.Log.LogWarning("COOP lost connection to host");
+                    break;
+            }
+        }
+
+        void Remove(int id)
+        {
+            Remote.Remove(id);
+            Puppet p;
+            if (Puppets.TryGetValue(id, out p)) { if (p) Destroy(p.gameObject); Puppets.Remove(id); }
+        }
+
+        void UpdatePuppets()
+        {
+            string lvl = Application.loadedLevelName;
+            foreach (var s in Remote.Values)
+            {
+                Puppet p; Puppets.TryGetValue(s.Id, out p);
+                bool show = s.Level == lvl && LocalPlayer != null;
+                if (!show) { if (p) p.gameObject.SetActive(false); continue; }
+                if (!p)
+                {
+                    string n; Names.TryGetValue(s.Id, out n);
+                    p = Puppet.Create(s.Id, n ?? ("player " + s.Id));
+                    Puppets[s.Id] = p;
+                }
+                p.gameObject.SetActive(true);
+                p.SetTarget(s);
+            }
+        }
+
+        void OnGUI()
+        {
+            if (Net == null) return;
+            GUI.Label(new Rect(8, 8, 600, 22), "co-op " + (Net.IsHost ? "HOST" : "CLIENT") + " id=" + Net.LocalId + " players=" + (Remote.Count + 1) + " model=" + HumanModel.Kind + " act out/in/miss=" + Interactions.Sent + "/" + Interactions.Applied + "/" + Interactions.Unresolved);
+        }
+    }
+}

@@ -1,0 +1,11 @@
+local/
+test-install/
+test-install-b/
+tools/
+downloads/
+decomp/
+harness/out*/
+src/*/out/
+src/*/obj/
+src/*/bin/
+*.log

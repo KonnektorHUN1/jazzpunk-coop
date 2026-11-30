@@ -1,0 +1,11 @@
+Jazzpunk (Unity 4.7.2f1) crashes with BepInEx's default entrypoint. After the first launch with
+BepInEx 5.4.21 x86 installed, edit <game dir>\windows\BepInEx\config\BepInEx.cfg:
+
+[Preloader.Entrypoint]
+Assembly = Assembly-CSharp.dll
+Type = SteamManager
+Method = Awake
+
+(BepInEx_x86_5.4.21.0.zip sha256 f89f3f6b97e8f486ec8eeea489415d058233240fd6de79b3cbdd90e601fa6bbf,
+from https://github.com/BepInEx/BepInEx/releases/tag/v5.4.21 — GitHub publishes no digest for it;
+this hash was recorded on first download.)

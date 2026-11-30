@@ -1,0 +1,169 @@
+# Jazzpunk: Director's Cut — co-op notes
+
+## Phase 0: Triage (2026-11-30)
+
+### Observations (checked on the owner's install)
+- Store: Steam, appid `250260`, name "Jazzpunk: Director's Cut", buildid `2159353`, size on disk ~2.9 GB.
+- Layout: `<game dir>\windows\jazzpunk.exe` plus `<game dir>\windows-flavourNexus\` (`FNDLC.txt`, `sharedassetsFN.assets`; the "Flavour Nexus" DLC content).
+- `jazzpunk.exe` SHA-256 `cdf38de9bf3df435255f42577eb53f0f9e2e20a11814cba51500669e959f06ab`, PE machine `0x14c` (32-bit x86).
+- Engine: Unity `4.7.2f1` (string in `jazzpunk_Data\mainData`), Mono scripting (`jazzpunk_Data\Managed\Assembly-CSharp.dll`, also `Assembly-UnityScript.dll`, `Boo.Lang.dll`).
+- Third-party libs in `Managed`: `ES2.dll` (Easy Save 2 — save system), `SteamworksManaged.dll` + `Plugins\CSteamworks.dll` (Steamworks.NET-style wrapper), `poly2tri.dll`, `Elixis.dll`, PS4 Sony libs (leftovers from the PS4 port).
+- 27 `levelN` scene files.
+- Names found in `Assembly-CSharp.dll`: `WeddingQuake`, `WeddingQuakeLauncher`, `WeddingQuakeControl`, `SplitScreen`, `MultiplayerOptions`, `FlavourNexus`, and Unity legacy networking types (`NetworkView`, `NetworkPlayer`, `NetworkPeerType`, `NetworkConnectionError`). Whether that legacy-networking code is actually used: unknown.
+- DIRECTORY.md / games/ in cranebeaker/coop-anything: no Jazzpunk entry. Web search: no Jazzpunk co-op mod found.
+
+### Derived
+- Unity 4 + Mono => BepInEx 5 (x86) + HarmonyX is the probable loader route; plugins must target .NET 3.5 (Unity 4 Mono profile). Not yet tested.
+- Wedding Qake has a 4-player split-screen mode (announced for the PS4 Director's Cut). If the PC build exposes it, Steam Remote Play Together gives online play of that mode with zero modding. Not yet tested.
+
+### Unknown
+- Whether Unity legacy networking (RakNet) still works in this build and is used by anything.
+- Whether BepInEx 5 loads on this exact build.
+- How the story/levels/saves (ES2) are structured.
+
+## Phase 2: Workspace (2026-11-30)
+- Test copy: `test-install/` (full copy of `<game dir>`, exe SHA-256 matches). Owner install untouched.
+- Downloads (pinned, hash-checked against GitHub's release digest):
+  - `BepInEx_win_x86_5.4.23.6.zip` sha256 `a4024dafaca5d3784097e34b3c2921415030c0b461e52f30053ed8914be9622d` ✔
+- Decompiler: `ilspycmd 9.1.0.7988` (ICSharpCode, nuget.org) installed with `--tool-path tools/ilspy`.
+
+### Test: BepInEx 5.4.23.6 x86 on Unity 4.7.2f1 — FAILED (observation)
+- With `winhttp.dll` (Doorstop) present: Unity logs `Loading ...\UnityEngine.dll into Unity Child Domain`, then `Crash!!!`. No `BepInEx\LogOutput.log` is written. Log kept at `test-install/output_log_bepinex_crash.txt`.
+- Same copy with `winhttp.dll` renamed to `winhttp.dll.off`: game loads all assemblies and runs. So the crash is caused by BepInEx/Doorstop, not by the copy.
+- **Contradiction with playbook** (`engine-families.md` says Unity games are easy targets via BepInEx): not true out of the box for this Unity 4.7.2 build. Stopped here per ground rule 6.
+- Candidate fixes (untested): older BepInEx 5.4.21 (Doorstop 3) ; Doorstop debug/`dll_search_path_override` ; skip BepInEx and inject a loader call into `Assembly-CSharp.dll` of the test copy with Mono.Cecil.
+
+## Phase 3: Understand (started 2026-11-30)
+Decompiled to `decomp/` (git-ignored): Assembly-CSharp 1846 files, -firstpass 409, Assembly-UnityScript 109.
+
+### Observations
+- Only real networking code: `SonyNpSession.cs` / `SonyNpMain.cs` (Unity legacy `Network.InitializeServer` / `Network.Connect`) — PS4 SDK sample code, not used by gameplay as far as seen so far.
+- `WeddingQuakeControl.SetUserPlayersNum(int)` handles 1–4 user players; `PlayerNumChosen()` adds `_player2Trans`... to `_playersList`. Local split-screen exists in the PC code. Whether the PC menu exposes it: unknown.
+- Player classes: `PlayerController`, `FPSInputController`, `HighwayPlayerController`.
+- Saves: Easy Save 2 (`ES2.Save` x9, `ES2.Load` x6 call sites). Levels change via `Application.LoadLevel` (40 sites) and `LoadLevelAdditive` (4).
+
+## Phase 2b: Loader working (2026-11-30)
+
+### Test: BepInEx 5.4.21 x86 with default entrypoint — FAILED (observation)
+- Download: `BepInEx_x86_5.4.21.0.zip` from the official GitHub release v5.4.21. GitHub publishes **no digest** for this older release; size 634359 bytes matches the API listing. SHA-256 recorded on first download (trust-on-first-use, pin from now on): `f89f3f6b97e8f486ec8eeea489415d058233240fd6de79b3cbdd90e601fa6bbf`.
+- The preloader runs (writes `BepInEx.cfg`, `cache/harmony_interop_cache.dat`), then Unity crashes at `Loading ...\UnityEngine.dll into Unity Child Domain`: `mono.dll caused an Access Violation (0xc0000005)`, read from `0x0000000c`.
+- Cause (derived): the default entrypoint patches `UnityEngine.dll` (`Application..cctor`) in memory; Unity 4.7.2's Mono crashes loading the patched `UnityEngine.dll` into its child domain.
+
+### Fix that works (observation, 3 test launches)
+In `BepInEx\config\BepInEx.cfg`, section `[Preloader.Entrypoint]`:
+```
+Assembly = Assembly-CSharp.dll
+Type = SteamManager
+Method = Awake
+```
+Log: `Patching [Assembly-CSharp] with [BepInEx.Chainloader]` -> `Chainloader startup complete`; game keeps running. (One harmless warning: HarmonyX can't find `Application.isBatchMode`, which Unity 4 lacks.)
+Not yet tested: whether this entrypoint also works with 5.4.23.6. `SteamManager.Awake` runs only when Steam is reachable — offline behaviour unknown.
+
+### Test plugin `src/JazzpunkCoopProbe` (observation)
+- Built with the .NET SDK's Roslyn (`csc.dll`) against the game's own `mscorlib`/`UnityEngine` (`-nostdlib`, C# 7.3); MSBuild `net35` needs a targeting pack we don't have. See `build.sh`.
+- Log: `PROBE loaded, patches applied`, `PROBE Harmony postfix: MainMenu.Start ran`, `PROBE tick level=intro`. So BepInEx plugins + HarmonyX postfixes work on this build.
+- Unity pauses when the window is unfocused: 1 tick in 45 s. With `Application.runInBackground = true` in the plugin: 8 ticks in 40 s. Co-op needs this on.
+- First scene name: `intro`. `PlayerController.Start` patch not yet exercised (never left the menu).
+
+### Proposed playbook fix (for the PR)
+`engine-families.md`, Unity row: on Unity 4.x (seen on 4.7.2f1, Jazzpunk) BepInEx 5's default entrypoint (`UnityEngine.dll` `Application..cctor`) crashes Mono when Unity loads the patched `UnityEngine.dll` into its child domain; set `[Preloader.Entrypoint]` to an early game `MonoBehaviour` in `Assembly-CSharp.dll` (here `SteamManager.Awake`). Build plugins with Roslyn `-nostdlib` against the game's `Managed` DLLs if no net35 targeting pack is installed.
+
+## Next
+1. Bot step: from the plugin, load a story level directly (`Application.LoadLevel`) to reach `PlayerController` without driving the menu; dump the scene's interactables/triggers.
+2. Map story state: ES2 save keys, level-transition calls, joke/trigger scripts.
+3. Choose networking (playbook: networking-steam-spacewar.md vs plain TCP/UDP for LAN tests) and a design doc.
+
+## Phase 2c: Test-copy isolation (2026-11-30) — IMPORTANT
+### Observations
+- PlayerPrefs (settings, some progress flags like `BlockbastardGotTape_*`, `catDamageNum`, `WQMarriageCount`) go to `HKCU\Software\Necrophone Games\Jazzpunk: Director's Cut`.
+- ES2 saves go to `%USERPROFILE%\AppData\LocalLow\Necrophone Games\Jazzpunk_ Director_s Cut` (Unity `persistentDataPath`; folder was created 2026-11-30 11:26 by our first test launch and is empty, so the owner had no local saves there).
+- **Both are shared by the test copy and the real install**: our first launches wrote to that registry key. Values there look like defaults (sensitivity, cInput bindings, resolution); nothing was deleted.
+### Fix (verified)
+Rename the company name in the test copy's `jazzpunk_Data\mainData` (same length, offset 178368 on this build, preceded by u32 length `0x10`): `Necrophone Games` -> `CoopTest-A Games`. Backup `mainData.orig` (sha256 `ecbd7de9…a11d`), patched `f1db96b6…15a5`. After launch: writes go to `HKCU\Software\CoopTest-A Games\...` and `LocalLow\CoopTest_A Games`. A second test copy for two-client tests uses `CoopTest-B Games`.
+Playbook note: any Unity game — check PlayerPrefs/persistentDataPath sharing before the first test launch, not after.
+
+## Phase 3: Understand — levels and story state (2026-11-30)
+
+### Build scenes (from `mainData`, index order)
+0 intro, 1 Subway_Station_D_01, 2 Russian_Consolate_D_01, 3 koi_pond_03, 4 Subway_Part_Deux, 5 Sushi_Alley_02g, 6 Temple_01, 7 Subway_Part_Trois, 8 tiki_hotel_2, 9 Wetworks_03, 10 tiki_hotel_night_1, 11 travel_map, 12 Subway_Part_Quatre, 13 bachelor_pad_02, 14 pizza, 15 WeddingQuake, 16 Director_Intestines_01, 17 beatUpCar, 18 tiki_hotel_room_separated_1, 19 highway, 20 WQBachelorPad, 21 WQChapel, 22 WQSushi, 23 WQTiki, 24 WQCyberpunk, 26 groceryStore, 27 groceryStoreMain.
+
+### Bot: `src/JazzpunkCoopProbe` + `harness/run_level.sh` (observation)
+`jazzpunk.exe -probeLevel <scene> -probeDump -probeQuit` loads the scene 3 s after the main menu, waits 8 s, writes `BepInEx/probe/<scene>.txt` (player, script census, trigger colliders, path-duplicate count) and quits. 17/18 story scenes: OK. `groceryStoreMain` redirects straight to `tiki_hotel_night_1` (sub-area); probe now refuses to dump a redirected scene.
+Pitfall: BepInEx's disk log is not flushed when `Application.Quit` runs soon after a write — check output files, not the log tail.
+
+| scene | player | triggers | transforms | duplicate paths |
+|---|---|---|---|---|
+| Subway_Station_D_01 | yes | 5 | 200 | 10 |
+| Russian_Consolate_D_01 | yes | 81 | 1393 | 303 |
+| Sushi_Alley_02g | yes | 113 | 3803 | 1689 |
+| Temple_01 | yes | 3 | 275 | 12 |
+| tiki_hotel_2 | yes | 60 | 2459 | 832 |
+| Wetworks_03 | yes | 42 | 2241 | 1876 |
+| tiki_hotel_night_1 | yes | 41 | 25604 | 24389 |
+| bachelor_pad_02 | yes | 256 | 77200 | 75127 |
+| Director_Intestines_01 | yes | 19 | 326 | 14 |
+| beatUpCar | yes | 8 | 186 | 9 |
+| Subway_Part_Trois / _Quatre, travel_map | yes | 0 / 7 / 0 | | |
+| highway, koi_pond_03, pizza, Subway_Part_Deux | no `PlayerController` | | | |
+(`highway` uses `HighwayPlayerController`; pizza and Subway_Part_Deux are loaded additively by other scenes; koi_pond is a minigame.)
+
+### How the game works (for co-op) — observations from decompiled code
+- **Interaction choke point:** `Player_Activate.Activate()` raycasts from the camera and does `hit.gameObject.SendMessage("Activate", transform)`. Every "use" goes through here.
+- **Level exits:** `Trigger_Level` (`OnTriggerEnter` / `ForceTrigger` -> `Invoke("LoadLevel")` -> `Application.LoadLevel(_levelStr)`), 40 `LoadLevel` call sites overall.
+- **Saves:** `NecroTool.BroadcastAll("Save")` (from `MainMenu`, `ConsoleModes`) sends `Save` to every root object; 35 classes implement `Save()`/`Load()` and write tagged keys via `PSSaveLoad` into one ES2 file (`LoadMenu._loadFileStr`, files `saveGame_<n>`). Load = load the level, then `BroadcastAll("Load")`. `PlayerController.Save` stores `myPos`/`myAngles`/`myPar` and calls `ItemManager.EZSave` (held items).
+- **Inventory:** `ItemManager` (static; `MainCamChildren`, `activeItemStr`), `MissionItem`.
+- **Paths are not unique:** up to 97% duplicate transform paths (bachelor_pad_02). An object-id scheme needs sibling indices (or a scene-load-order index), not names alone — the Firewatch lesson again.
+
+### Derived design sketch (not built)
+- Host-authoritative, 2+ players, host picks the level; clients follow `LoadLevel`.
+- Join/level change: host does `BroadcastAll("Save")` into a temp ES2 file, sends bytes; client loads level + `BroadcastAll("Load")` from it (same as Firewatch's `vgSaveManager.Load` snapshot).
+- Players: 20 Hz transform sync; remote players drawn as a puppet.
+- Interactions: Harmony prefix on `Player_Activate.Activate` -> send target id; peers `SendMessage("Activate")` on the same object. Which interactions are safe to replay on both sides vs host-only: unknown, needs a per-class census.
+- Transport: TCP/UDP on LAN for tests first; Steam P2P (game's own Steamworks) later, see playbook networking-steam-spacewar.md.
+
+## Next
+1. Id scheme with sibling indices + test that ids resolve identically on two clients for all 17 scenes.
+2. Second test copy (`CoopTest-B`), two-client launcher, minimal TCP channel; sync player transforms; bot test: A moves, B sees puppet within tolerance.
+3. Census of `Activate` receivers by class.
+
+## Phase 5: Networking v0 — player presence (2026-11-30)
+
+### Built (`src/JazzpunkCoop`, plugin `jazzpunk.coop` 0.1.0)
+- `Net.cs`: thread-based TCP (.NET 3.5), frames `[u16 len][u8 type][payload]`, host relays. Types: Hello, Welcome, State, Level, Leave, Names.
+- `Coop.cs`: `-coopHost <port> [-coopBind <ip>]` / `-coopJoin <ip:port>`, `-coopName <n>`. Host-authoritative level: host broadcasts `Level` on every `OnLevelWasLoaded`; clients `Application.LoadLevel` the host's level once `MainMenu.Start` has run. 20 Hz `State` (level, pos, yaw, cam pitch); host only relays a client's own id.
+- `Puppet.cs`: remote players are the game's basic black human NPC — mesh `polymsh2` (376 verts), material `Human_NPC_01-human_white_tie_01` (shader `Self-Illumin/Diffuse`, texture `tie_large_01`); the most common NPC (40 in Russian_Consolate_D_01). Harvested from the running scene into a `DontDestroyOnLoad` template; also written to `BepInEx/cache/coop_human_model.bin` (mesh arrays readable; texture copied through a RenderTexture because it isn't CPU-readable) so levels without that NPC (e.g. Subway_Station_D_01) still show it. Feet aligned via the local `CharacterController` (mesh bottom -1.087, feet -1.0). Fallback: black capsule. Name tag via built-in Arial TextMesh. No collider (players pass through each other).
+- Harmony prefix skips `PlayerController.OnApplicationFocus` during co-op: vanilla opens the pause menu (`timeScale = 0`) on any focus change, which froze the unfocused client.
+- `Bot.cs`: `-botWalk <t>`, `-botReport <file>`, `-botShot <t> <file>`, `-botQuitAfter <t>`.
+
+### QA (automated, two real clients on one PC, loopback)
+`harness/two_clients.sh <level> [outdir]` + `harness/check_two_clients.py`. A hosts and loads the level, B joins from the main menu, A walks a 4 m square, both report once a second, both screenshot the other player.
+```
+Russian_Consolate_D_01 (model harvested): SUMMARY 11/11 passed   (A's puppet on B: d=0.000 m; B on A: d=0.000 m; B saw A move span 5.3 m)
+Subway_Station_D_01   (model from cache): SUMMARY 11/11 passed
+```
+Screenshots checked by eye: the black white-tie human, upright, on the floor, correct name tag.
+Earlier failures and fixes: walk stalled at `Time.deltaTime == 0` (focus pause, above); client saw host as "player 0" (host now sends `Names`); bot camera inside a wall in the subway (bot now shoots from the observer's side).
+
+### Not done / known gaps (honest list)
+- No interaction sync (`Player_Activate.Activate`), no story/save snapshot on join, no item/inventory sync.
+- A client that walks into a `Trigger_Level` loads another level, then is pulled straight back to the host's level (follow loop). Needs: block client level exits, or forward them to the host.
+- Pressing Esc still pauses only that player's game.
+- No walk animation (the NPC mesh is a rigid single mesh; NPCs bob via scripts like `NodTalker` — unchecked).
+- Plain TCP, no auth, no NAT traversal: LAN or port-forwarding only. Steam P2P not started.
+- Only tested with 2 players on one PC; 3–4 players and real network latency untested.
+
+## Phase 5b: Interaction sync (2026-11-30)
+
+### Design (built)
+- **Hook:** Harmony prefix on `Player_Activate.Activate` repeats the vanilla raycast (camera pos/forward, `_rayDistNum` 2.7 m) and passes the hit object to `Interactions.Local`. Skipped in Wedding Qake levels (`WQ*`) and for the magazine/logo special cases.
+- **Policy per object** = most restrictive policy of the scripts on it that receive `Activate`, from a static census (`tools-src/classify_activate.py` -> `games/jazzpunk/activate_census.tsv` -> generated `Policy.cs`). It follows `Activate()` and same-class calls/`Invoke`s and flags level loads, items/camera/player access. 370 receiver classes: **229 world, 133 player, 8 level**. This is static and approximate (a guess per class, to be corrected by tests).
+  - `world`: actor runs it locally and sends `Interact(actor, id, pos)`; host relays; every other peer does `SendMessage("Activate")` on the resolved object.
+  - `player`: actor only (items attach to the actor's camera, NPCs read the actor's held item, etc.). Others don't see the effect yet.
+  - `level`: on a client, not run locally; forwarded to the host which runs it (so the host's level change moves everyone).
+- **Object ids:** `name[k]` segments, k = index among same-named siblings; roots ordered by (name, position at level load). Ids carry the world position; the resolver checks the path result is within 1 m and otherwise takes the nearest same-named object within 1 m.
+- **Level changes from clients:** Harmony prefixes on `Application.LoadLevel(string)` and `(int)`: on a client, loading any level other than the host's becomes `LevelRequest` to the host; the host loads it and clients follow. Covers `Trigger_Level` and the ~40 scripted call sites in one place. Client "back to menu" is blocked (client stays with the host). Build index -> name table is hard-coded from `mainData` (Unity 4 has no API for it).
+- No arbitration yet: two players toggling the same object at the same moment can desync.
+
+### QA method
+`harness/interact_test.sh <level> <n>`: host bot picks up to n `world` objects with colliders, one per receiver class, uses each through `Interactions.Local` (the same path as a key press, minus the raycast), 2.5 s apart. Both clients fingerprint each used object's subtree (active, renderer/collider/script enabled, local pos 0.1 m, rot 10°) before and after; `check_interactions.py` compares. `-coopNoReplay` on B is the control run (receive, don't apply).
+First run (consulate, alphabetical pick, 15 objects): 5/5 checks, 4/4 changed objects matched — but mostly one domino line of NPCs; switched to one object per class.
