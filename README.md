@@ -55,14 +55,11 @@ with `ilspycmd -p`), downloads, test screenshots, `local/`.
 ## Results so far (automated, two real clients, loopback)
 
 - Presence (`two_clients.sh`): **11/11** in Russian_Consolate_D_01 (model harvested) and Subway_Station_D_01 (model from cache); puppet position error 0.000 m after settling; screenshots checked by eye.
-- Interactions (`interact_test.sh`, one object per receiver class):
-  - Russian_Consolate_D_01: 5/5 — 18/18 interactions delivered, 0 unresolved, 6/7 changed objects identical on both clients.
-  - Sushi_Alley_02g: **4/5** — 18/18 delivered, 0 unresolved, but only 5/10 changed objects identical. Not investigated yet.
-  - Other levels: see `games/jazzpunk/NOTES.md` (run was in progress when this was pushed).
+- Interactions (`interact_test.sh`, one object per receiver class, six levels): **74/74 interactions delivered, 0 unresolved ids**; of the 34 objects that visibly changed on the host, **23 (68%) ended identical on the client**. Per level: consulate 6/7, Sushi Alley 5/10, Tiki Hotel 6/9, Wetworks 1/2, bachelor pad 5/6, Director level had no usable object. Every mismatched object did react on the client but ended in a different state (moving NPCs, fight scenes, butterflies) � likely timing/randomness, **not verified**. Table and object list in `NOTES.md`.
 
 ## Next steps
 
-1. Investigate the Sushi_Alley_02g mismatches (which classes; time-based animation vs real desync vs misclassified `player` effects). Run the `-coopNoReplay` control.
+1. Investigate the 11 mismatched objects (listed in `NOTES.md`): timing of the fingerprint vs real desync (randomness, effects reading the local player). Run the `-coopNoReplay` control.
 2. Run `exit_test.sh` for the client level-exit forwarding.
 3. Story state on join / level change: host `NecroTool.BroadcastAll("Save")` into a temp ES2 file, send it, client loads + `BroadcastAll("Load")`.
 4. `player`-policy effects (items, NPC reactions) visible to others.

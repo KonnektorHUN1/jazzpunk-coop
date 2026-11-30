@@ -167,3 +167,27 @@ Earlier failures and fixes: walk stalled at `Time.deltaTime == 0` (focus pause, 
 ### QA method
 `harness/interact_test.sh <level> <n>`: host bot picks up to n `world` objects with colliders, one per receiver class, uses each through `Interactions.Local` (the same path as a key press, minus the raycast), 2.5 s apart. Both clients fingerprint each used object's subtree (active, renderer/collider/script enabled, local pos 0.1 m, rot 10°) before and after; `check_interactions.py` compares. `-coopNoReplay` on B is the control run (receive, don't apply).
 First run (consulate, alphabetical pick, 15 objects): 5/5 checks, 4/4 changed objects matched — but mostly one domino line of NPCs; switched to one object per class.
+
+### Interaction sync results — six levels, one object per receiver class (2026-11-30)
+Build: plugin before `LevelSync.cs` (the installed DLL during this run). 0 unresolved ids and 100% delivery everywhere.
+
+| level | used | delivered | changed on A | identical on B | checks |
+|---|---|---|---|---|---|
+| Russian_Consolate_D_01 | 18 | 18/18 | 7 | 6/7 (86%) | 5/5 |
+| Sushi_Alley_02g | 18 | 18/18 | 10 | 5/10 (50%) | 4/5 |
+| tiki_hotel_2 | 17 | 17/17 | 9 | 6/9 (67%) | 4/5 |
+| Wetworks_03 | 7 | 7/7 | 2 | 1/2 (50%) | 4/5 |
+| bachelor_pad_02 | 13 | 13/13 | 6 | 5/6 (83%) | 5/5 (clients killed at timeout after the checkpoint) |
+| Director_Intestines_01 | 1 | 1/1 | 0 | — | 3/5 (only one world object with a collider; it had no visible effect) |
+| **total** | 74 | 74/74 | 34 | 23/34 (68%) | |
+
+**Mismatched objects (observation)** — all of them *did* change on B too (`changedB=True`), but ended in a different state:
+- Russian_Consolate_D_01: `People/person_windowwasher_01` (AI_Washer)
+- Sushi_Alley_02g: `Animals/BowerBirdPie` (BowerFemale), `EatingSystem/noodleBowl` (NoodleBowl), `People/person_cowboy_chaser` (AI_Cowboy), `Props/KnifeJogger/person_chief_police` (AI_ChiefOfPolice), `Props/MantisLemonaid/Mantis` (PrayingMantis)
+- tiki_hotel_2: `CommonProps/FightScene/Mantis` (PrayingMantis, BattleSpider), `CommonProps/FightScene/spider` (BattleSpider), `People/bartenderWetBar` (TikiCyborg, AI_Bartender2)
+- Wetworks_03: `GagContainer/bugSystem` (WetworkButterflyControl)
+- bachelor_pad_02: `Pad/PillowFight/person_pillowWoman` (PillowFightWoman)
+
+**Guess (not verified):** these are moving or long-running effects (walking/chasing NPCs, fight scenes, butterflies, eating) that were still in progress or random at fingerprint time, so A and B were sampled at different points; the fingerprint compares exact pose. Could also be real divergence (randomness in the scripts, or effects that read the local player). Next: re-fingerprint B after the same delay since *its* replay as A had since its use, run the `-coopNoReplay` control, and read these classes' `Activate` code for `Random`.
+
+Untested: `LevelSync.cs` (client level loads forwarded to host) and `harness/exit_test.sh`.
