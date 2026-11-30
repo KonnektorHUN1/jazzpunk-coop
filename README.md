@@ -55,7 +55,7 @@ with `ilspycmd -p`), downloads, test screenshots, `local/`.
 ## Results so far (automated, two real clients, loopback)
 
 - Presence (`two_clients.sh`): **11/11** in Russian_Consolate_D_01 (model harvested) and Subway_Station_D_01 (model from cache); puppet position error 0.000 m after settling; screenshots checked by eye.
-- Interactions (`interact_test.sh`, one object per receiver class, six levels): **74/74 interactions delivered, 0 unresolved ids**; of the 34 objects that visibly changed on the host, **23 (68%) ended identical on the client**. Per level: consulate 6/7, Sushi Alley 5/10, Tiki Hotel 6/9, Wetworks 1/2, bachelor pad 5/6, Director level had no usable object. Every mismatched object did react on the client but ended in a different state (moving NPCs, fight scenes, butterflies) — likely timing/randomness, **not verified**. Table and object list in `NOTES.md`.
+- Interactions (`interact_test.sh`, one object per receiver class, six levels): **74/74 interactions delivered, 0 unresolved ids**; of the 34 objects that visibly changed on the host, **23 (68%) ended identical on the client**. Per level: consulate 6/7, Sushi Alley 5/10, Tiki Hotel 6/9, Wetworks 1/2, bachelor pad 5/6, Director level had no usable object. Every mismatched object did react on the client but ended in a different state (moving NPCs, fight scenes, butterflies) â€” likely timing/randomness, **not verified**. Table and object list in `NOTES.md`.
 
 ## Next steps
 
