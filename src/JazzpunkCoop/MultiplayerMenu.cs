@@ -62,6 +62,23 @@ namespace JazzpunkCoop
             if (_items.Length != cur.Length) { t.Field("_titleArr").SetValue(_items); }
         }
 
+        static List<string> PlayerLines(Coop coop)
+        {
+            var ids = new List<int>(coop.Names.Keys);
+            if (!ids.Contains(coop.Net.LocalId) && coop.Net.LocalId >= 0) ids.Add(coop.Net.LocalId);
+            ids.Sort();
+            var l = new List<string>();
+            if (coop.Net.LocalId < 0) { l.Add("Connecting..."); return l; }
+            foreach (int id in ids)
+            {
+                string n; if (!coop.Names.TryGetValue(id, out n)) n = id == coop.Net.LocalId ? coop.Name : "player " + id;
+                string tag = id == 0 ? " (host)" : "";
+                if (id == coop.Net.LocalId) tag += " (you)";
+                l.Add(n + tag);
+            }
+            return l;
+        }
+
         static string Caret { get { return ((int)(Time.realtimeSinceStartup * 2) % 2 == 0) ? "_" : " "; } }
 
         static void Build()
@@ -70,14 +87,23 @@ namespace JazzpunkCoop
             switch (_page)
             {
                 case Page.Root:
-                    if (!on) { l.Add("Host Game"); l.Add("Join by IP"); }
+                    if (!on)
+                    {
+                        l.Add("Host Game"); l.Add("Join by IP");
+                        if (Feedback.Length > 0) l.Add(Feedback);
+                    }
                     else
                     {
-                        l.Add(coop.Net.IsHost ? "Hosting - players: " + (coop.Remote.Count + 1) : "Connected - id " + coop.Net.LocalId);
-                        if (coop.Net.IsHost && SteamLobby.Available) l.Add("Invite Steam Friends");
-                        l.Add(coop.Net.IsHost ? "Stop Hosting" : "Disconnect");
+                        // Everyone in the session, by (Steam) name: host first, then by id.
+                        var actions = new List<string>();
+                        if (coop.Net.IsHost && SteamLobby.Available) actions.Add("Invite Steam Friends");
+                        actions.Add(coop.Net.IsHost ? "Stop Hosting" : "Disconnect");
+                        var players = PlayerLines(coop);
+                        int room = 7 - actions.Count - 1; // keep the actions and Back
+                        if (players.Count > room) { players = players.GetRange(0, room - 1); players.Add("+" + (PlayerLines(coop).Count - (room - 1)) + " more"); }
+                        l.AddRange(players); l.AddRange(actions);
+                        if (Feedback.Length > 0 && l.Count < 6 && !Feedback.StartsWith("Connect")) l.Add(Feedback);
                     }
-                    if (Feedback.Length > 0) l.Add(Feedback);
                     l.Add("Back");
                     break;
                 case Page.JoinIp:
@@ -202,6 +228,20 @@ namespace JazzpunkCoop
             }
         }
 
+        // Never log Steam friends' names or the player's own persona name.
+        static string Redacted(string[] cur)
+        {
+            if (cur == null) return "";
+            var l = new List<string>();
+            foreach (var x in cur)
+            {
+                if (x.StartsWith("Invite ") && x != "Invite Steam Friends") l.Add("Invite <friend>");
+                else if (x.EndsWith("(host)") || x.EndsWith("(you)") || x.EndsWith("(host) (you)")) l.Add("<player>" + x.Substring(x.IndexOf(" (")));
+                else l.Add(x);
+            }
+            return string.Join(", ", l.ToArray());
+        }
+
         public static void BotTick(MainMenu m)
         {
             if (_shotAt > 0 && Time.realtimeSinceStartup >= _shotAt) { _shotAt = -1; Application.CaptureScreenshot(_shotFile); Plugin.Log.LogInfo("MPBOT screenshot " + _shotFile); }
@@ -217,7 +257,7 @@ namespace JazzpunkCoop
             else
             {
                 var cur = Titles(m); int idx = cur == null ? -1 : Array.IndexOf(cur, s);
-                Plugin.Log.LogInfo("MPBOT select '" + s + "' -> index " + idx + " in [" + (cur == null ? "" : string.Join(", ", cur)) + "]");
+                Plugin.Log.LogInfo("MPBOT select '" + s + "' -> index " + idx + " in [" + Redacted(cur) + "]");
                 if (idx >= 0) Traverse.Create(m).Method("SelectMenuItem", new[] { typeof(int) }).GetValue(idx);
             }
             if (_botStep == _shotStep) _shotAt = Time.realtimeSinceStartup + 0.6f;

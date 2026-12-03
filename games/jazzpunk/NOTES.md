@@ -315,3 +315,21 @@ host_load 8/8 (0/50 keys differ) · host_load control (`-coopNoSnapshot`) 5/5 wi
 ### Regression (build sha256 `957b55a8025485d4b0bf3186d125f1547971fc8417a1621d37d2d1baca1d6a47`, plugin 0.3.0)
 steam_fake 8/8 + host-loss detected (~22 s) · mp_menu 11/11 · late_join 8/8 · exit 6/6 · config 11/11 · interact (consulate) 5/5.
 Fixes found by the batch: (1) the bot's quit timer only ran while connected, so a client that lost the host (and now resets to offline) never quit -> timer is now independent of the connection; (2) presence check compared B's very last position while an NPC had just bumped B 3 m and A's puppet was still interpolating -> compare at the last moment B had been still for 2 ticks. Network data was right in both cases.
+
+## Player names + first real-Steam smoke test (2026-12-03)
+
+### Player list (built)
+- Display name = Steam persona name when Steam is up (looked up at Host/Join time, because Steam initializes after the plugin loads), else the config name; `-coopName` (bots) wins. The host takes a Steam peer's name from `GetFriendPersonaName` of its SteamID, not from the Hello.
+- Multiplayer page when connected: one line per player, host first, tagged "(host)" / "(you)", then Invite Steam Friends (host with Steam), Stop Hosting / Disconnect, Back (max 4 players shown within the 7-line limit, then "+N more").
+- `harness/names_test.sh` (Steam off): host page "Alice (host) (you) / Bob / Stop Hosting / Back", client page "Alice (host) / Bob (you) / Disconnect / Back" (screenshots checked).
+
+### Real Steam, one account, owner approved (observation)
+Test copy started directly (not through Steam), title screen, Multiplayer > Host Game:
+- Steam up; `CreateLobby` -> LobbyCreated OK -> host's own LobbyEnter response 1, owner = self. Rich presence connect set.
+- Player list showed the owner's Steam persona name as "(host) (you)" (screenshot checked).
+- Invite page listed the online friends (count only recorded here).
+- **Overlay: `SteamUtils.IsOverlayEnabled()` = false** -> menu showed "Overlay unavailable - pick a friend below". Guess: the overlay is only injected when the game is launched by Steam, not when the exe is started directly as in our tests. **Unknown** whether it opens when launched from Steam.
+- Stop Hosting -> `LeaveLobby` + `ClearRichPresence` (second run; the first run's bot script never reached Stop Hosting and the lobby ended when the process was killed).
+- **Not tested:** `InviteUserToLobby` (no invite sent), accepting an invite, Join Game, `+connect_lobby` launch, real P2P packets between two accounts. Needs a friend with a second account.
+- Privacy slip: the first run's bot log printed the invite page's menu items, i.e. online friends' names, into the local log (git-ignored, not committed); its screenshot caught the invite page and was deleted unviewed. The bot log now redacts invite items and player names.
+- Regression after these changes: steam_fake 8/8 + timeout detected; names screenshots OK. Build sha256 `2114ae8317ce2998270d7553e13edbf8d7a31777b3e31cb9048a891f81dc2289`.

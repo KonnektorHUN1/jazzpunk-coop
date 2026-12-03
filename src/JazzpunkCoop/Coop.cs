@@ -47,7 +47,7 @@ namespace JazzpunkCoop
                 if (i + 1 >= a.Length) continue;
                 if (a[i] == "-coopHost") { mode = "Host"; port = int.Parse(a[i + 1]); }
                 if (a[i] == "-coopJoin") { mode = "Join"; int c = a[i + 1].LastIndexOf(':'); addr = a[i + 1].Substring(0, c); port = int.Parse(a[i + 1].Substring(c + 1)); }
-                if (a[i] == "-coopName") Name = a[i + 1];
+                if (a[i] == "-coopName") { Name = a[i + 1]; _nameFromArgs = true; }
                 if (a[i] == "-coopBind") bind = a[i + 1];
             }
             if (mode == "Host") StartHost(port, bind);
@@ -56,12 +56,23 @@ namespace JazzpunkCoop
         }
 
         public string Status = "offline";
+        bool _nameFromArgs;
+
+        // Steam persona name when Steam is up (it is not yet when the plugin loads), else the config name.
+        // An explicit -coopName (test bots) wins.
+        void ResolveName()
+        {
+            if (_nameFromArgs) return;
+            string steam = SteamLobby.PersonaName();
+            Name = !string.IsNullOrEmpty(steam) ? steam : Plugin.I.PlayerName.Value;
+        }
 
         public bool StartHost(int port, string bind)
         {
             Stop();
             try
             {
+                ResolveName();
                 Net = new Net(); Net.Host(port, bind); Names[0] = Name;
                 Status = "hosting on port " + port;
                 Plugin.Log.LogInfo("COOP hosting on " + port + (string.IsNullOrEmpty(bind) ? "" : " (" + bind + ")"));
@@ -76,6 +87,7 @@ namespace JazzpunkCoop
             if (string.IsNullOrEmpty(addr)) { Status = "join: no host address"; return false; }
             try
             {
+                ResolveName();
                 Net = new Net(); Net.Join(addr, port, Name);
                 Status = "connected to " + addr + ":" + port;
                 Plugin.Log.LogInfo("COOP joining " + addr + ":" + port);
@@ -87,6 +99,7 @@ namespace JazzpunkCoop
         public bool StartJoinSteam(ulong hostSteamId)
         {
             Stop();
+            ResolveName();
             Net = new Net(); Net.JoinSteam(hostSteamId, Name);
             Status = "connected via Steam";
             Plugin.Log.LogInfo("COOP joining Steam host " + hostSteamId);
@@ -220,7 +233,10 @@ namespace JazzpunkCoop
                 case MsgType.Hello:
                     if (!Net.IsHost) break;
                     {
-                        string n = r.ReadString(); Names[m.From] = n;
+                        string n = r.ReadString();
+                        var who = Net.FindClient(m.From);
+                        if (who != null && who.SteamId != 0) { string sn = SteamLobby.FriendName(who.SteamId); if (!string.IsNullOrEmpty(sn)) n = sn; } // Steam peers: name from Steam
+                        Names[m.From] = n;
                         var peer = Net.FindClient(m.From);
                         string lvl = Application.loadedLevelName;
                         int id = m.From;

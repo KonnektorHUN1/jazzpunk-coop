@@ -21,7 +21,7 @@ player who joins late gets the host's story progress. Shared items and internet 
 | Path | What |
 |---|---|
 | `src/JazzpunkCoop/` | The plugin (C# 7.3, targets the game's own .NET 3.5 Mono). `build.sh` compiles with the .NET SDK's Roslyn against the game's `Managed` DLLs. |
-| `build/JazzpunkCoop.dll` | Build of the current source (sha256 `957b55a8025485d4b0bf3186d125f1547971fc8417a1621d37d2d1baca1d6a47`; `build.sh` is deterministic, so a rebuild must match). |
+| `build/JazzpunkCoop.dll` | Build of the current source (sha256 `2114ae8317ce2998270d7553e13edbf8d7a31777b3e31cb9048a891f81dc2289`; `build.sh` is deterministic, so a rebuild must match). |
 | `install/BepInEx-entrypoint.txt` | The BepInEx config change Jazzpunk needs (default entrypoint crashes Unity 4). |
 | `harness/` | Bot test scripts: `run_level.sh` (single client scene dump), `two_clients.sh` (presence), `interact_test.sh` (interaction sync), `exit_test.sh` (client-triggered level exit), `late_join_test.sh` (story snapshot on join), `host_load_test.sh`, `config_test.sh`, `mp_menu_test.sh` (Multiplayer in the game menu), `steam_fake_test.sh` (Steam path on a fake Steam); `launch_b.sh` starts client B with a retry. Checkers in Python. |
 | `tools-src/` | `classify_activate.py` (static census of the 370 `Activate` receivers from decompiled code) and `gen_policy.py` (makes `Policy.cs`). |
@@ -49,7 +49,8 @@ Each player needs Jazzpunk: Director's Cut (Steam), BepInEx 5.4.21 x86 with the 
 `install/BepInEx-entrypoint.txt`, and `JazzpunkCoop.dll` in `BepInEx/plugins/`. In the game's main menu (or the
 pause menu) choose **Multiplayer**:
 - **Host Game**, then **Invite Steam Friends** (Steam overlay or pick a friend from the list). Friends accept the
-  Steam invite or use Join Game in the Steam friends list. *Steam path not yet tested against real Steam.*
+  Steam invite or use Join Game in the Steam friends list. The page lists everyone in the session by Steam name.
+  *Inviting and joining between two real accounts is not tested yet.*
 - or **Join by IP** (host's address and port, default 27960; the host must forward the port or use a VPN).
 F8 opens a small debug menu with the same options. Settings live in `BepInEx/config/jazzpunk.coop.cfg`. No installer yet.
 
@@ -70,11 +71,11 @@ F8 opens a small debug menu with the same options. Settings live in `BepInEx/con
 - Level exit fired by a client (`exit_test.sh`): **6/6**, host loads it and both end up together.
 - Story on late join (`late_join_test.sh`): **8/8**. Of 50 story keys the game reads back on load, 0 differ between host and late joiner (pigeon positions and keys vanilla never reloads are excluded). Control without the snapshot: 5 keys differ. Host loading a save mid-session (`host_load_test.sh`): 8/8, control 7 keys differ.
 - Config file + F8 menu, joining by pressing Join (`config_test.sh`): 11/11.
-- Multiplayer in the game's main menu, host and join by IP (`mp_menu_test.sh`): 11/11. Steam path on a fake Steam (UDP, fake SteamIDs; `steam_fake_test.sh`): late join 8/8, host loss detected in ~22 s. **Real Steam: untested.**
+- Multiplayer in the game's main menu, host and join by IP (`mp_menu_test.sh`): 11/11. Steam path on a fake Steam (UDP, fake SteamIDs; `steam_fake_test.sh`): late join 8/8, host loss detected in ~22 s. Real Steam (one account): lobby create/enter, Steam name in the player list, friend list, Stop Hosting all work; the overlay reported disabled when the exe is started directly (not via Steam); real invites/joins between two accounts **untested**.
 
 ## Next steps
 
-1. Test Steam invites against real Steam: one-account smoke test (lobby, overlay), then a real two-account join with a friend.
+1. Real two-account Steam test with a friend: invite, accept, Join Game, P2P play; check the overlay when launched from Steam.
 2. Story sync on more levels; periodic or event-driven resync.
 3. Player-bound interactions visible to others (items, NPCs reacting to the actor): NPC ownership by the host (playbook `actor-ownership.md`).
 4. Randomness in replayed scripts (seed `Random` per object id); find why client B sometimes exits during startup (`launch_b.sh` retries it).

@@ -156,7 +156,7 @@ namespace JazzpunkCoop
         public static void Leave()
         {
             if (Fake) { Lobby = 0; return; }
-            if (Lobby != 0 && Available) { SteamMatchmaking.LeaveLobby(new CSteamID(Lobby)); SteamFriends.ClearRichPresence(); }
+            if (Lobby != 0 && Available) { SteamMatchmaking.LeaveLobby(new CSteamID(Lobby)); SteamFriends.ClearRichPresence(); Plugin.Log.LogInfo("COOP steam: left lobby " + Lobby + ", rich presence cleared"); }
             Lobby = 0;
         }
 
@@ -182,6 +182,7 @@ namespace JazzpunkCoop
                 l.Add(new KeyValuePair<string, ulong>(SteamFriends.GetFriendPersonaName(f), f.m_SteamID));
             }
             l.Sort((x, y) => string.Compare(x.Key, y.Key, StringComparison.OrdinalIgnoreCase));
+            if (l.Count != _friends.Count) Plugin.Log.LogInfo("COOP steam: invite page lists " + l.Count + " online friends");
             _friends = l;
             return l;
         }
@@ -192,6 +193,18 @@ namespace JazzpunkCoop
             bool ok = SteamMatchmaking.InviteUserToLobby(new CSteamID(Lobby), new CSteamID(friend));
             Plugin.Log.LogInfo("COOP steam: invite to " + friend + (ok ? " sent" : " failed"));
             return ok;
+        }
+
+        public static string PersonaName()
+        {
+            if (Fake || !Available) return null;
+            try { return SteamFriends.GetPersonaName(); } catch { return null; }
+        }
+
+        public static string FriendName(ulong id)
+        {
+            if (Fake || !Available) return null;
+            try { return SteamFriends.GetFriendPersonaName(new CSteamID(id)); } catch { return null; }
         }
 
         public static bool Send(ulong to, byte[] frame)
