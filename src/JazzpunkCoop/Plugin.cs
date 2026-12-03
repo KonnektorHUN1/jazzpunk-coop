@@ -1,60 +1,52 @@
 using BepInEx;
+using BepInEx.Configuration;
 using HarmonyLib;
 using UnityEngine;
 
 namespace JazzpunkCoop
 {
-    // Smoke test: proves BepInEx plugins load and HarmonyX can patch game methods on Unity 4.7.2 / old Mono.
-    [BepInPlugin("jazzpunk.coop", "Jazzpunk Coop", "0.1.0")]
+    [BepInPlugin("jazzpunk.coop", "Jazzpunk Coop", "0.2.0")]
     public class Plugin : BaseUnityPlugin
     {
         internal static BepInEx.Logging.ManualLogSource Log;
         internal static Probe Bot;
-        float _next;
+        internal static Plugin I;
+
+        // BepInEx/config/jazzpunk.coop.cfg. Command-line -coop* arguments override these (used by the test bots).
+        internal ConfigEntry<string> Mode, HostAddress, PlayerName, Bind;
+        internal ConfigEntry<int> Port;
+        internal ConfigEntry<KeyCode> MenuKey;
 
         void Awake()
         {
+            I = this;
             Log = Logger;
+            Mode = Config.Bind("Network", "Mode", "Off", new ConfigDescription("What to do at game start: Off, Host or Join. You can also host/join from the in-game menu.", new AcceptableValueList<string>("Off", "Host", "Join")));
+            HostAddress = Config.Bind("Network", "HostAddress", "", "Join mode: the host's IP address or host name.");
+            Port = Config.Bind("Network", "Port", 27960, "TCP port. The host must allow it through the firewall/router.");
+            Bind = Config.Bind("Network", "Bind", "", "Host mode: local address to listen on. Empty = all interfaces.");
+            PlayerName = Config.Bind("Player", "Name", "player", "Name shown above your head.");
+            MenuKey = Config.Bind("UI", "MenuKey", KeyCode.F8, "Opens the co-op menu.");
+
             DontDestroyOnLoad(gameObject);
             Application.runInBackground = true; // co-op peers must keep simulating when unfocused
             gameObject.AddComponent<Coop>();
+            gameObject.AddComponent<Menu>();
             Bot = gameObject.AddComponent<Probe>();
             gameObject.AddComponent<Bot>();
-            new Harmony("jazzpunk.coop.probe").PatchAll(typeof(Plugin).Assembly);
-            Log.LogInfo("PROBE loaded, patches applied");
-        }
-
-        void OnLevelWasLoaded(int level)
-        {
-            Log.LogInfo("PROBE level loaded: " + level + " " + Application.loadedLevelName);
-        }
-
-        void Update()
-        {
-            if (Time.realtimeSinceStartup < _next) return;
-            _next = Time.realtimeSinceStartup + 5f;
-            var pc = Object.FindObjectOfType(typeof(PlayerController)) as PlayerController;
-            Log.LogInfo("PROBE tick level=" + Application.loadedLevelName + " player=" + (pc != null ? pc.transform.position.ToString() : "none"));
+            new Harmony("jazzpunk.coop").PatchAll(typeof(Plugin).Assembly);
+            Log.LogInfo("Jazzpunk Coop 0.2.0 loaded");
         }
     }
 
     [HarmonyPatch(typeof(MainMenu), "Start")]
     static class MainMenuStartPatch
     {
-        static void Postfix() { Plugin.Log.LogInfo("PROBE Harmony postfix: MainMenu.Start ran"); if (Plugin.Bot) Plugin.Bot.MenuStarted(); if (Coop.I) Coop.I.MenuReady = true; }
+        static void Postfix() { if (Plugin.Bot) Plugin.Bot.MenuStarted(); if (Coop.I) Coop.I.MenuReady = true; }
     }
 
-    [HarmonyPatch(typeof(PlayerController), "Start")]
-    static class PlayerStartPatch
-    {
-        static void Postfix(PlayerController __instance) { Plugin.Log.LogInfo("PROBE Harmony postfix: PlayerController.Start on " + __instance.name); }
-    }
-}
-
-namespace JazzpunkCoop
-{
     // Focus change opens the pause menu (timeScale 0). In co-op an unfocused window must keep simulating.
-    [HarmonyLib.HarmonyPatch(typeof(PlayerController), "OnApplicationFocus")]
+    [HarmonyPatch(typeof(PlayerController), "OnApplicationFocus")]
     static class NoFocusPausePatch
     {
         static bool Prefix() { return Coop.I == null || Coop.I.Net == null; }

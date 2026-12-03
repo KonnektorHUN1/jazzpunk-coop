@@ -21,7 +21,7 @@ player who joins late gets the host's story progress. Shared items and internet 
 | Path | What |
 |---|---|
 | `src/JazzpunkCoop/` | The plugin (C# 7.3, targets the game's own .NET 3.5 Mono). `build.sh` compiles with the .NET SDK's Roslyn against the game's `Managed` DLLs. |
-| `build/JazzpunkCoop.dll` | Build of the current source (sha256 `9ff5923980d2d5747ebd5c7ef50632515be39f73aaa3cee6cd9d7a95d9efef0e`; `build.sh` is deterministic, so a rebuild must match). |
+| `build/JazzpunkCoop.dll` | Build of the current source (sha256 `4233e4c0e4a949bae99687d7628fa97662a4636e8a039428ada895fe127bdcce`; `build.sh` is deterministic, so a rebuild must match). |
 | `install/BepInEx-entrypoint.txt` | The BepInEx config change Jazzpunk needs (default entrypoint crashes Unity 4). |
 | `harness/` | Bot test scripts: `run_level.sh` (single client scene dump), `two_clients.sh` (presence), `interact_test.sh` (interaction sync), `exit_test.sh` (client-triggered level exit), `late_join_test.sh` (story snapshot on join). Checkers in Python. |
 | `tools-src/` | `classify_activate.py` (static census of the 370 `Activate` receivers from decompiled code) and `gen_policy.py` (makes `Policy.cs`). |
@@ -33,7 +33,7 @@ with `ilspycmd -p`), downloads, test screenshots, `local/`.
 ## How it works (short)
 
 - **Loader:** BepInEx 5.4.21 x86 with the entrypoint moved to `Assembly-CSharp.dll` `SteamManager.Awake`.
-- **Transport:** plain TCP, host relays (`Net.cs`). `-coopHost <port> [-coopBind <ip>]`, `-coopJoin <ip:port>`, `-coopName <name>`.
+- **Transport:** plain TCP, host relays (`Net.cs`). Config file + F8 menu (`Plugin.cs`, `Menu.cs`); bots use `-coopHost <port> [-coopBind <ip>]`, `-coopJoin <ip:port>`, `-coopName <name>`.
 - **Presence:** 20 Hz position/yaw/pitch; remote players drawn as the game's basic black human NPC
   (mesh `polymsh2`, material `Human_NPC_01-human_white_tie_01`) harvested from the running game and cached in
   `BepInEx/cache/coop_human_model.bin` (`Puppet.cs`). Name tags.
@@ -42,6 +42,14 @@ with `ilspycmd -p`), downloads, test screenshots, `local/`.
 - **Interactions:** Harmony prefix on `Player_Activate.Activate` (the one choke point for "use"). Policy per
   object from the census: `world` replays on every peer, `player` stays local, `level` runs on the host (`Interactions.cs`, `Policy.cs`).
 - **No focus pause:** vanilla opens the pause menu on window focus change; skipped during co-op.
+
+## Playing (once a build is ready for friends)
+
+Each player needs Jazzpunk: Director's Cut (Steam), BepInEx 5.4.21 x86 with the entrypoint change in
+`install/BepInEx-entrypoint.txt`, and `JazzpunkCoop.dll` in `BepInEx/plugins/`. Then in game press **F8**:
+the host starts a level and presses **Host**; friends type the host's address and press **Join**. Settings are
+remembered in `BepInEx/config/jazzpunk.coop.cfg`. The host's TCP port (default 27960) must be reachable,
+so over the internet this needs port forwarding or a VPN until Steam invites exist. No installer yet.
 
 ## Test setup (one PC, two clients)
 
@@ -58,12 +66,14 @@ with `ilspycmd -p`), downloads, test screenshots, `local/`.
 - Presence (`two_clients.sh`): **11/11** in Russian_Consolate_D_01 (model harvested) and Subway_Station_D_01 (model from cache); puppet position error 0.000 m after settling; screenshots checked by eye.
 - Interactions (`interact_test.sh`, one object per receiver class, census v2): **44/44 delivered, 0 unresolved ids, 9/10 changed objects identical** on the client across five levels (ambient animation that already differed before use is excluded). Control run without replay: 0/3. The one miss is a script that uses `Random`. Census v2 (127 world / 234 player / 9 level) fixed a real bug where replays handed items (noodle bowl) to the wrong player. Details in `NOTES.md`.
 - Level exit fired by a client (`exit_test.sh`): **6/6**, host loads it and both end up together.
-- Story on late join (`late_join_test.sh`): **8/8**. Of 50 story keys the game reads back on load, 0 differ between host and late joiner (pigeon positions and keys vanilla never reloads are excluded). Control without the snapshot: 5 keys differ.
+- Story on late join (`late_join_test.sh`): **8/8**. Of 50 story keys the game reads back on load, 0 differ between host and late joiner (pigeon positions and keys vanilla never reloads are excluded). Control without the snapshot: 5 keys differ. Host loading a save mid-session (`host_load_test.sh`): 8/8, control 7 keys differ.
+- Config file + F8 menu, joining by pressing Join (`config_test.sh`): 11/11.
 
 ## Next steps
 
-1. Story sync beyond the join: test the host-loads-a-save resend; more levels; periodic or event-driven resync.
-2. Player-bound interactions visible to others (items, NPCs reacting to the actor): NPC ownership by the host (playbook `actor-ownership.md`).
-3. Randomness in replayed scripts (seed `Random` per object id) and keep per-run client logs in the harness (one unexplained failed join).
-4. Steam P2P / invites instead of raw TCP; then an installer (playbook `shipping-to-players.md`).
-5. Give back to coop-anything: directory entry, `games/jazzpunk/README.md`, playbook fixes (Unity 4 BepInEx entrypoint; PlayerPrefs/save sharing between test copies; JazzTool-style player helpers in effect census).
+1. Steam P2P / invites so friends can join without port forwarding (playbook `networking-steam-spacewar.md`; the game ships Steamworks).
+2. Story sync on more levels; periodic or event-driven resync.
+3. Player-bound interactions visible to others (items, NPCs reacting to the actor): NPC ownership by the host (playbook `actor-ownership.md`).
+4. Randomness in replayed scripts (seed `Random` per object id); find why client B sometimes exits during startup (`launch_b.sh` retries it).
+5. An installer (playbook `shipping-to-players.md`).
+6. Give back to coop-anything: directory entry, `games/jazzpunk/README.md`, playbook fixes (Unity 4 BepInEx entrypoint; PlayerPrefs/save sharing between test copies; JazzTool-style player helpers in effect census).

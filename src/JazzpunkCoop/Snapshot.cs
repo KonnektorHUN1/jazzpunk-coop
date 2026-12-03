@@ -17,7 +17,7 @@ namespace JazzpunkCoop
         const int Chunk = 30000;
         public static bool ClientApplying;       // client: between starting a snapshot load and its end
         public static bool NoSnapshot;           // QA control: -coopNoSnapshot on a client
-        public static int Sent, AppliedCount;
+        public static int Sent, AppliedCount, Ignored;
         public static float AppliedAt = -1;
         public static string LastLevel;
         static float _applyClearAt = -1;
@@ -71,7 +71,7 @@ namespace JazzpunkCoop
             if (_rxGot < size) return;
             byte[] data = _rx; _rx = null; _rxId = -1;
             Plugin.Log.LogInfo("COOP snapshot " + id + " received: " + level + ", " + data.Length + " bytes");
-            if (NoSnapshot) { Plugin.Log.LogInfo("COOP snapshot ignored (-coopNoSnapshot)"); Coop.I.SnapshotDone(level); return; }
+            if (NoSnapshot) { Ignored++; Plugin.Log.LogInfo("COOP snapshot ignored (-coopNoSnapshot)"); Coop.I.SnapshotDone(level); return; }
             File.WriteAllBytes(PathOf(File_), data);
             Pending = level;
         }

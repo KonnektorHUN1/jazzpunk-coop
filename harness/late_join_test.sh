@@ -12,9 +12,8 @@ cd "$A" && rm -f BepInEx/LogOutput.log
 ./jazzpunk.exe $WIN -coopHost 27960 -coopBind 127.0.0.1 -coopName Alice -probeLevel "$L" \
   -botStory 15 10 -botReport "$OUT/A.txt" -botQuitAfter 170 >/dev/null 2>&1 &
 sleep 75
-cd "$B" && rm -f BepInEx/LogOutput.log jazzpunk_Data/output_log.txt
-./jazzpunk.exe $WIN -coopJoin 127.0.0.1:27960 -coopName Bob $BEXTRA \
-  -botSaveCmp 6 -botReport "$OUT/B.txt" -botQuitAfter 40 >/dev/null 2>&1 &
+. "$H/launch_b.sh" "$B" "$OUT" $WIN -coopJoin 127.0.0.1:27960 -coopName Bob $BEXTRA \
+  -botSaveCmp 6 -botReport "$OUT/B.txt" -botQuitAfter 40
 i=0; while [ $i -lt 260 ]; do sleep 3; i=$((i+3)); tasklist 2>/dev/null | grep -qi '^jazzpunk.exe' || break; done
 tasklist 2>/dev/null | grep -qi '^jazzpunk.exe' && { echo "TIMEOUT"; taskkill //F //IM jazzpunk.exe >/dev/null 2>&1; }
 sleep 1

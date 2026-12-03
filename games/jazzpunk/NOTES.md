@@ -273,3 +273,20 @@ Keys saved but never read back by vanilla Load in this level (not compared, also
 - Story state between joins is still carried only by interaction replay + level follow; no periodic resync. A client that misses something (player-bound interaction by the other player) diverges until the next snapshot.
 - Client inventory is its own; items the story needs that only the host picked up are not shared.
 - Snapshot also overwrites client-side state the client changed itself (it is a full host-authoritative load).
+
+## Session 2026-12-03 (later): host-loads-save, config, menu
+
+### Host loads a save mid-session (observation)
+`harness/host_load_test.sh`: B joins early (join snapshot = fresh level), A uses 10 saveable objects, saves (`ConsoleModes.SaveGame("cooptest")`, in the A test copy's own save folder), then loads it. The `LoadMenu.LoadFile` prefix flags it; 3 s after the level is up the host sends snapshot 2 to all; B applies it **in place**. First run: **8/8, 0 of 50 read-back keys differ**.
+
+### Config + in-game menu (built, `Plugin.cs`, `Menu.cs`)
+- `BepInEx/config/jazzpunk.coop.cfg`: `[Network] Mode = Off|Host|Join`, `HostAddress`, `Port` (27960), `Bind` (empty = all interfaces); `[Player] Name`; `[UI] MenuKey` (F8). `-coop*` command-line args override (bots), `-coopOff` forces off.
+- F8 menu: status, name/address/port fields, Host / Join / Disconnect; values saved back to the config. `Coop.StartHost/StartJoin/Stop` can now be called at runtime.
+- `harness/config_test.sh`: no `-coop` args; A hosts from config on port 27961; B starts Off and joins via the menu's Join code path (`-botMenuJoin`); presence checks **11/11**; B's config afterwards holds `Name = Bob`, `HostAddress = 127.0.0.1`, `Port = 27961`.
+- Menu drawing pitfalls (observation, screenshots): (1) the game leaves global GUI state changed; (2) a background drawn with `GUI.DrawTexture` outside `GUI.Window` ends up *over* the window contents (windows draw in a separate pass) — draw it inside the window function; (3) `Invoke` uses game time, frozen on the title screen (timeScale 0) — bot timers use `realtimeSinceStartup`. On the title screen the game's 3D side bars draw over the right edge of the menu; readable anyway.
+
+### Flaky client start (observation, cause unknown)
+3 times in ~30 launches, client B exited silently during startup: Unity `output_log.txt` ends after `<RI> Input initialized.`, no BepInEx log, no crash folder, nothing in the Windows Application event log. `harness/launch_b.sh` (used by all two-client scripts) now detects it (process gone, no "Chainloader startup complete"), keeps the Unity log as `B_failed_start_<n>.log`, and relaunches once. Not seen on the host copy (it always starts first and alone) — unknown whether it's about two instances starting close together.
+
+### Regression batch (build sha256 `4233e4c0e4a949bae99687d7628fa97662a4636e8a039428ada895fe127bdcce`, plugin 0.2.0)
+host_load 8/8 (0/50 keys differ) · host_load control (`-coopNoSnapshot`) 5/5 with 7 differing keys · late_join 8/8 · interact (consulate) 5/5 · exit 6/6 · presence 11/11 · config/menu 11/11. No client start failures in this batch.

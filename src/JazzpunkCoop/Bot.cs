@@ -19,7 +19,8 @@ namespace JazzpunkCoop
         Camera _shotCam;
         float _exitAt = -1; bool _exited;
         float _storyAt = -1; int _storyMax = 10; float _nextStory; int _storyIdx = -1; readonly List<GameObject> _storyTargets = new List<GameObject>();
-        float _saveCmpDelay = -1; bool _saveCmpSent; float _save2At = -1;
+        float _saveCmpDelay = -1; bool _saveCmpSent; float _save2At = -1; int _saveCmpN = 1;
+        float _gameSaveAt = -1, _gameLoadAt = -1; string _gameFile = "cooptest"; bool _gameSaved, _gameLoaded;
         float _actAt = -1; int _actMax = 15; float _nextAct; int _actIdx = -1; float _checkpointAt = -1; bool _checkpointed;
         readonly List<GameObject> _actTargets = new List<GameObject>();
         readonly Dictionary<string, string> _before = new Dictionary<string, string>();
@@ -39,6 +40,9 @@ namespace JazzpunkCoop
                 if (a[i] == "-botQuitAfter" && i + 1 < a.Length) _quitAt = float.Parse(a[i + 1]);
                 if (a[i] == "-botStory" && i + 2 < a.Length) { _storyAt = float.Parse(a[i + 1]); _storyMax = int.Parse(a[i + 2]); }
                 if (a[i] == "-botSaveCmp" && i + 1 < a.Length) _saveCmpDelay = float.Parse(a[i + 1]);
+                if (a[i] == "-botSaveCmpN" && i + 1 < a.Length) _saveCmpN = int.Parse(a[i + 1]);
+                if (a[i] == "-botGameSave" && i + 1 < a.Length) _gameSaveAt = float.Parse(a[i + 1]);
+                if (a[i] == "-botGameLoad" && i + 1 < a.Length) _gameLoadAt = float.Parse(a[i + 1]);
                 if (a[i] == "-botExit" && i + 1 < a.Length) _exitAt = float.Parse(a[i + 1]);
                 if (a[i] == "-botInteract" && i + 2 < a.Length) { _actAt = float.Parse(a[i + 1]); _actMax = int.Parse(a[i + 2]); }
             }
@@ -69,7 +73,9 @@ namespace JazzpunkCoop
             if (_shotAt >= 0 && !_shot && t >= _shotAt) { _shot = true; Shot(coop); }
 
             if (_storyAt >= 0 && t >= _storyAt && Time.realtimeSinceStartup >= _nextStory && _storyIdx < _storyTargets.Count) StoryStep();
-            if (_saveCmpDelay >= 0 && !_saveCmpSent && coop.SnapshotDoneAt > 0 && !Snapshot.ClientApplying
+            if (_gameSaveAt >= 0 && !_gameSaved && t >= _gameSaveAt) { _gameSaved = true; ConsoleModes.SaveGame(_gameFile); Line("GAMESAVE " + _gameFile); }
+            if (_gameLoadAt >= 0 && !_gameLoaded && _gameSaved && t >= _gameLoadAt) { _gameLoaded = true; Line("GAMELOAD " + _gameFile); ConsoleModes.LoadGame(_gameFile); }
+            if (_saveCmpDelay >= 0 && !_saveCmpSent && coop.SnapshotDoneAt > 0 && !Snapshot.ClientApplying && Snapshot.AppliedCount + (Snapshot.NoSnapshot ? Snapshot.Ignored : 0) >= _saveCmpN
                 && Application.loadedLevelName == coop.HostLevel && Time.realtimeSinceStartup - coop.SnapshotDoneAt >= _saveCmpDelay)
             {
                 _saveCmpSent = true;

@@ -16,9 +16,8 @@ cd "$A" && rm -f BepInEx/LogOutput.log
 ./jazzpunk.exe $WIN -coopHost $PORT -coopBind 127.0.0.1 -coopName Alice -probeLevel "$L" \
   -botWalk 12 -botReport "$OUT/A.txt" -botShot 26 "$OUT/shotA.png" -botQuitAfter 34 >/dev/null 2>&1 &
 sleep 8
-cd "$B" && rm -f BepInEx/LogOutput.log
-./jazzpunk.exe $WIN -coopJoin 127.0.0.1:$PORT -coopName Bob \
-  -botReport "$OUT/B.txt" -botShot 22 "$OUT/shotB.png" -botQuitAfter 30 >/dev/null 2>&1 &
+. "$H/launch_b.sh" "$B" "$OUT" $WIN -coopJoin 127.0.0.1:$PORT -coopName Bob \
+  -botReport "$OUT/B.txt" -botShot 22 "$OUT/shotB.png" -botQuitAfter 30
 
 i=0
 while [ $i -lt 180 ]; do

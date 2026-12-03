@@ -34,31 +34,65 @@ namespace JazzpunkCoop
         void Awake()
         {
             I = this;
+            var cfg = Plugin.I;
+            string mode = cfg.Mode.Value, addr = cfg.HostAddress.Value, bind = cfg.Bind.Value;
+            int port = cfg.Port.Value; Name = cfg.PlayerName.Value;
+            // Command-line arguments (test bots) override the config file.
             string[] a = Environment.GetCommandLineArgs();
-            string join = null, bind = null; int hostPort = -1;
             for (int i = 0; i < a.Length; i++)
             {
                 if (a[i] == "-coopNoReplay") Interactions.NoReplay = true;
                 if (a[i] == "-coopNoSnapshot") Snapshot.NoSnapshot = true;
+                if (a[i] == "-coopOff") mode = "Off";
                 if (i + 1 >= a.Length) continue;
-                if (a[i] == "-coopHost") hostPort = int.Parse(a[i + 1]);
-                if (a[i] == "-coopJoin") join = a[i + 1];
+                if (a[i] == "-coopHost") { mode = "Host"; port = int.Parse(a[i + 1]); }
+                if (a[i] == "-coopJoin") { mode = "Join"; int c = a[i + 1].LastIndexOf(':'); addr = a[i + 1].Substring(0, c); port = int.Parse(a[i + 1].Substring(c + 1)); }
                 if (a[i] == "-coopName") Name = a[i + 1];
                 if (a[i] == "-coopBind") bind = a[i + 1];
             }
-            if (hostPort < 0 && join == null) { Plugin.Log.LogInfo("COOP off (no -coopHost/-coopJoin)"); return; }
-            Net = new Net();
+            if (mode == "Host") StartHost(port, bind);
+            else if (mode == "Join") StartJoin(addr, port);
+            else Plugin.Log.LogInfo("COOP off at start (F8 opens the co-op menu)");
+        }
+
+        public string Status = "offline";
+
+        public bool StartHost(int port, string bind)
+        {
+            Stop();
             try
             {
-                if (hostPort >= 0) { Net.Host(hostPort, bind); Names[0] = Name; Plugin.Log.LogInfo("COOP hosting on " + hostPort); }
-                else
-                {
-                    int c = join.LastIndexOf(':');
-                    Net.Join(join.Substring(0, c), int.Parse(join.Substring(c + 1)), Name);
-                    Plugin.Log.LogInfo("COOP joining " + join);
-                }
+                Net = new Net(); Net.Host(port, bind); Names[0] = Name;
+                Status = "hosting on port " + port;
+                Plugin.Log.LogInfo("COOP hosting on " + port + (string.IsNullOrEmpty(bind) ? "" : " (" + bind + ")"));
+                return true;
             }
-            catch (Exception e) { Plugin.Log.LogError("COOP start failed: " + e.Message); Net = null; }
+            catch (Exception e) { Status = "host failed: " + e.Message; Plugin.Log.LogError("COOP " + Status); Net = null; return false; }
+        }
+
+        public bool StartJoin(string addr, int port)
+        {
+            Stop();
+            if (string.IsNullOrEmpty(addr)) { Status = "join: no host address"; return false; }
+            try
+            {
+                Net = new Net(); Net.Join(addr, port, Name);
+                Status = "connected to " + addr + ":" + port;
+                Plugin.Log.LogInfo("COOP joining " + addr + ":" + port);
+                return true;
+            }
+            catch (Exception e) { Status = "join failed: " + e.Message; Plugin.Log.LogError("COOP " + Status); Net = null; return false; }
+        }
+
+        public void Stop()
+        {
+            if (Net == null) return;
+            Net.Close(); Net = null;
+            foreach (var p in Puppets.Values) if (p) Destroy(p.gameObject);
+            Puppets.Clear(); Remote.Clear(); Names.Clear();
+            _hostLevel = null; _awaitingSnapshot = false;
+            Status = "offline";
+            Plugin.Log.LogInfo("COOP stopped");
         }
 
         void OnApplicationQuit() { if (Net != null) Net.Close(); }
@@ -230,7 +264,7 @@ namespace JazzpunkCoop
                 case MsgType.Leave:
                     Plugin.Log.LogInfo("COOP peer " + m.From + " left (" + Net.LastError + ")");
                     if (Net.IsHost) { Remove(m.From); Names.Remove(m.From); SendNames(); }
-                    else Plugin.Log.LogWarning("COOP lost connection to host");
+                    else { Plugin.Log.LogWarning("COOP lost connection to host"); Status = "lost connection to host"; }
                     break;
             }
         }

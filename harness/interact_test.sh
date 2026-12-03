@@ -19,9 +19,8 @@ cd "$A" && rm -f BepInEx/LogOutput.log
 ./jazzpunk.exe $WIN -coopHost $PORT -coopBind 127.0.0.1 -coopName Alice -probeLevel "$L" \
   -botInteract $ACT_AT $N -botReport "$OUT/A.txt" -botQuitAfter $QUIT_A >/dev/null 2>&1 &
 sleep 8
-cd "$B" && rm -f BepInEx/LogOutput.log
-./jazzpunk.exe $WIN -coopJoin 127.0.0.1:$PORT -coopName Bob $BEXTRA \
-  -botReport "$OUT/B.txt" -botQuitAfter $QUIT_B >/dev/null 2>&1 &
+. "$H/launch_b.sh" "$B" "$OUT" $WIN -coopJoin 127.0.0.1:$PORT -coopName Bob $BEXTRA \
+  -botReport "$OUT/B.txt" -botQuitAfter $QUIT_B
 
 i=0
 while [ $i -lt $((QUIT_A + 90)) ]; do
