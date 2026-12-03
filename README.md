@@ -21,9 +21,9 @@ interactions; story progress, items and internet play (Steam) are not done.
 | Path | What |
 |---|---|
 | `src/JazzpunkCoop/` | The plugin (C# 7.3, targets the game's own .NET 3.5 Mono). `build.sh` compiles with the .NET SDK's Roslyn against the game's `Managed` DLLs. |
-| `build/JazzpunkCoop.dll` | Build of the current source (sha256 `2202187044bbb46040c2fe7aa82ee3f64d3aa4d9738064c3070c9aa24e49f419`). Includes `LevelSync.cs` and `-botExit`, which are **compiled but not yet tested**. |
+| `build/JazzpunkCoop.dll` | Build of the current source (sha256 `9524d55c2d1731132415a4d636a129cf5db7cf120b0801109b2e70fb8ac560e2`; `build.sh` is deterministic, so a rebuild must match). |
 | `install/BepInEx-entrypoint.txt` | The BepInEx config change Jazzpunk needs (default entrypoint crashes Unity 4). |
-| `harness/` | Bot test scripts: `run_level.sh` (single client scene dump), `two_clients.sh` (presence), `interact_test.sh` (interaction sync), `exit_test.sh` (client-triggered level exit, not yet run). Checkers in Python. |
+| `harness/` | Bot test scripts: `run_level.sh` (single client scene dump), `two_clients.sh` (presence), `interact_test.sh` (interaction sync), `exit_test.sh` (client-triggered level exit). Checkers in Python. |
 | `tools-src/` | `classify_activate.py` (static census of the 370 `Activate` receivers from decompiled code) and `gen_policy.py` (makes `Policy.cs`). |
 | `games/jazzpunk/` | `NOTES.md` (everything), `activate_census.tsv` (class -> world/player/level policy). |
 
@@ -55,13 +55,13 @@ with `ilspycmd -p`), downloads, test screenshots, `local/`.
 ## Results so far (automated, two real clients, loopback)
 
 - Presence (`two_clients.sh`): **11/11** in Russian_Consolate_D_01 (model harvested) and Subway_Station_D_01 (model from cache); puppet position error 0.000 m after settling; screenshots checked by eye.
-- Interactions (`interact_test.sh`, one object per receiver class, six levels): **74/74 interactions delivered, 0 unresolved ids**; of the 34 objects that visibly changed on the host, **23 (68%) ended identical on the client**. Per level: consulate 6/7, Sushi Alley 5/10, Tiki Hotel 6/9, Wetworks 1/2, bachelor pad 5/6, Director level had no usable object. Every mismatched object did react on the client but ended in a different state (moving NPCs, fight scenes, butterflies) — likely timing/randomness, **not verified**. Table and object list in `NOTES.md`.
+- Interactions (`interact_test.sh`, one object per receiver class, census v2): **44/44 delivered, 0 unresolved ids, 9/10 changed objects identical** on the client across five levels (ambient animation that already differed before use is excluded). Control run without replay: 0/3. The one miss is a script that uses `Random`. Census v2 (127 world / 234 player / 9 level) fixed a real bug where replays handed items (noodle bowl) to the wrong player. Details in `NOTES.md`.
+- Level exit fired by a client (`exit_test.sh`): **6/6**, host loads it and both end up together.
 
 ## Next steps
 
-1. Investigate the 11 mismatched objects (listed in `NOTES.md`): timing of the fingerprint vs real desync (randomness, effects reading the local player). Run the `-coopNoReplay` control.
-2. Run `exit_test.sh` for the client level-exit forwarding.
-3. Story state on join / level change: host `NecroTool.BroadcastAll("Save")` into a temp ES2 file, send it, client loads + `BroadcastAll("Load")`.
-4. `player`-policy effects (items, NPC reactions) visible to others.
-5. Steam P2P / invites instead of raw TCP; then an installer (playbook `shipping-to-players.md`).
-6. Give back to coop-anything: directory entry, `games/jazzpunk/README.md`, playbook fixes (Unity 4 BepInEx entrypoint; PlayerPrefs/save sharing between test copies).
+1. Story state on join / level change: host `NecroTool.BroadcastAll("Save")` into a temp ES2 file, send it, client loads + `BroadcastAll("Load")`.
+2. Player-bound interactions visible to others (items, NPCs reacting to the actor): NPC ownership by the host (playbook `actor-ownership.md`).
+3. Randomness in replayed scripts (seed `Random` per object id) and keep per-run client logs in the harness (one unexplained failed join).
+4. Steam P2P / invites instead of raw TCP; then an installer (playbook `shipping-to-players.md`).
+5. Give back to coop-anything: directory entry, `games/jazzpunk/README.md`, playbook fixes (Unity 4 BepInEx entrypoint; PlayerPrefs/save sharing between test copies; JazzTool-style player helpers in effect census).

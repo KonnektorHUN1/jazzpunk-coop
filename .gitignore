@@ -4,7 +4,7 @@ test-install-b/
 tools/
 downloads/
 decomp/
-harness/out*/
+harness/out*
 src/*/out/
 src/*/obj/
 src/*/bin/

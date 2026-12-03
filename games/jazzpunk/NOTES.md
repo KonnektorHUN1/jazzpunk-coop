@@ -191,3 +191,50 @@ Build: plugin before `LevelSync.cs` (the installed DLL during this run). 0 unres
 **Guess (not verified):** these are moving or long-running effects (walking/chasing NPCs, fight scenes, butterflies, eating) that were still in progress or random at fingerprint time, so A and B were sampled at different points; the fingerprint compares exact pose. Could also be real divergence (randomness in the scripts, or effects that read the local player). Next: re-fingerprint B after the same delay since *its* replay as A had since its use, run the `-coopNoReplay` control, and read these classes' `Activate` code for `Random`.
 
 Untested: `LevelSync.cs` (client level loads forwarded to host) and `harness/exit_test.sh`.
+
+## Session 2026-12-03
+
+### Client level exits (observation)
+`harness/exit_test.sh Subway_Station_D_01`, build with `LevelSync.cs`: **6/6**. B fired `Triggers[0]/Trigger_Level[0]` (-> Russian_Consolate_D_01); B logged "client asked host to load", A logged "host loads ... for player 1"; both ended in Russian_Consolate_D_01; B was never in a level A wasn't in.
+
+### Why 11 objects mismatched (observation, from fingerprint diffs: `harness/diff_sigs.py`)
+- **6 of 11 already differed before the interaction** (A.before != B.before): window washer, bower bird, tiki fight mantis + spider, bartender, butterflies. Ambient idle animations run on separate clocks because B loads the level ~15 s after A. Not caused by sync. The checker now excludes these and prints them as "ambient".
+- **5 diverged after**: NoodleBowl, AI_Cowboy, AI_ChiefOfPolice, PrayingMantis (lemonade), PillowFightWoman. Reading their code:
+  - `NoodleBowl.EatNoodles`: `transform.parent = JazzTool.GetPlayerCamTrans()` -> replay puts the bowl in the *replaying* player's hand. Real co-op bug.
+  - `AI_Cowboy`: `_playerTrans = JazzTool.GetPlayerTrans()` in Start; `Update` chases it after Activate sets a flag -> on B it chases B.
+  - `AI_ChiefOfPolice`, `PillowFightWoman`: cache the player, lock/unlock the player, use `Random`.
+  - `PrayingMantis`: `Random.Range` timings.
+- **Root cause in the census:** v1 did not know `JazzTool.GetPlayer*()` (the game's own local-player helpers) and, because of a shell-quoting bug, did not follow `Invoke("X")` / `SendMessage("X")` / iTween `"oncomplete"` targets.
+
+### Census v2 (`tools-src/classify_activate.py`, rewritten)
+- Follows Invoke/SendMessage/BroadcastMessage/StartCoroutine and iTween `oncomplete/onupdate/onstart` names.
+- `player` flag also for `JazzTool.GetPlayer|PlayerTrans|PlayerCamObj|PlayerCamTrans|CarryCam*|HighestCam|Item(`, `"LockPlayer`/`"UnlockPlayer` messages.
+- Player references cached in fields (any `x = JazzTool.GetPlayer...(` / `GameObject.Find("/Player...")` / `Camera.main`) count when used from Activate's call graph (`player`) or from any method other than Start/Awake/OnEnable (`player-later`, e.g. Update chasing).
+- New informational flag `random` (`Random.`): replays but may diverge.
+- Result: **127 world, 234 player, 9 level** (v1: 229 / 133 / 8). Much more conservative: fewer interactions shared, but none should hand an effect to the wrong player. Visible cost: many NPC conversations are now actor-only.
+- `--debug <Class>` prints followed methods and cached fields.
+
+### Build
+`build.sh` now passes `-deterministic+`; two builds give the same hash.
+
+### Pitfall
+Writing Python through a bash heredoc turned `\b` into a literal backspace (0x08) twice. Write tool files, or check with `grep -c $'\x08'`.
+
+### Results with census v2 (build sha256 `9524d55c2d1731132415a4d636a129cf5db7cf120b0801109b2e70fb8ac560e2`, deterministic)
+Checker v2: objects that differed between clients *before* use are reported as ambient and excluded.
+
+| run | delivered | unresolved | changed on A (non-ambient) | identical on B | ambient excluded |
+|---|---|---|---|---|---|
+| Russian_Consolate_D_01 | 10/10 | 0 | 2 | 2/2 | 0 |
+| Sushi_Alley_02g | 12/12 | 0 | 3 | 2/3 | 1 |
+| tiki_hotel_2 | 11/11 | 0 | 3 | 3/3 | 1 |
+| Wetworks_03 (rerun) | 6/6 | 0 | 0 | — | 2 |
+| bachelor_pad_02 | 5/5 | 0 | 2 | 2/2 | 0 |
+| **total** | 44/44 | 0 | 10 | **9/10** | 4 |
+| control: Sushi_Alley_02g with `-coopNoReplay` on B | 12/12 | 0 | 3 | **0/3** | 1 |
+
+- The control shows the matches come from the replay, not from both games doing the same thing on their own.
+- Remaining mismatch: `Props/MantisLemonaid/Mantis` (PrayingMantis, flag `random`): iTween helper count and a 10° torso angle differ. Randomness in replayed scripts is a known limit (idea, untested: seed `UnityEngine.Random` from the object id on every peer right before `Activate`; only helps random calls made immediately).
+- Regression: presence `two_clients.sh` 11/11, level exit `exit_test.sh` 6/6.
+- Flake (observation, cause unknown): in the first Wetworks_03 run B never joined (host logged no join, no B report); the harness timed out. Rerun joined normally. Logs were overwritten by later runs. TODO: keep per-run copies of B's Unity `output_log.txt` and make the checker report "B never joined" explicitly.
+- Cost of census v2: fewer shared interactions (127 world classes). Player-bound effects (items, NPCs reacting to the actor, chases) are actor-only until NPC ownership sync exists (playbook `actor-ownership.md`).

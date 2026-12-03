@@ -39,15 +39,19 @@ for oid, (a_before, a_after) in sa.items():
     changed_a = a_before != a_after
     if oid in sb:
         b_before, b_after = sb[oid]
-        rows.append((oid, changed_a, True, b_before != b_after, a_after == b_after))
+        rows.append((oid, changed_a, True, b_before != b_after, a_after == b_after, a_before == b_before))
     else:
-        rows.append((oid, changed_a, False, False, False))
+        rows.append((oid, changed_a, False, False, False, False))
 
-print("%-70s %-9s %-8s %-9s %s" % ("object", "changedA", "onB", "changedB", "B==A"))
+print("%-70s %-9s %-8s %-9s %-6s %s" % ("object", "changedA", "onB", "changedB", "B==A", "sameBefore"))
 for r in rows:
-    print("%-70s %-9s %-8s %-9s %s" % (r[0][-70:], r[1], r[2], r[3], r[4]))
+    print("%-70s %-9s %-8s %-9s %-6s %s" % (r[0][-70:], r[1], r[2], r[3], r[4], r[5]))
 
-eff = [r for r in rows if r[1]]
+# Objects that already differed between the clients before the interaction are ambient animation running on
+# separate clocks (clients load the level at different times); they say nothing about interaction sync.
+ambient = [r for r in rows if r[1] and r[2] and not r[5]]
+print("ambient (differed before use, excluded): %d" % len(ambient))
+eff = [r for r in rows if r[1] and (not r[2] or r[5])]
 matched = [r for r in eff if r[4]]
 results = []
 

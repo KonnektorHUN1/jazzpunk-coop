@@ -1,371 +1,371 @@
 class	policy	flags	methods_followed
-AI_ATMPolice	world	ui	2
+AI_ATMPolice	player	ui,player-later	2
 AI_AlleyGausser	player	player,ui	13
-AI_AlleyInformant	world	ui	3
+AI_AlleyInformant	player	player,ui	3
 AI_BactaGuard	world	ui	2
-AI_Bartender	world	ui	8
-AI_Bartender2	world	ui	9
+AI_Bartender	player	ui,player-later	8
+AI_Bartender2	player	ui,player-later	9
 AI_BeachShoulder	world	ui	2
 AI_BenchTrench	world	ui	2
-AI_BubbleGum	player	item,ui	5
-AI_Busker	player	item,ui	3
-AI_CannibalGirl	player	item,ui	7
-AI_CheeseMouth	player	item,player,ui	9
+AI_BubbleGum	player	item,player,ui	8
+AI_Busker	player	item,ui	4
+AI_CannibalGirl	player	item,player,ui	7
+AI_CheeseMouth	player	item,player,random,ui	9
 AI_Chef2	world	ui	2
-AI_ChiefOfPolice	world	ui	25
-AI_ChiefPushups	player	item,player,ui	4
-AI_Cowboy	world	ui	3
+AI_ChiefOfPolice	player	player,ui	25
+AI_ChiefPushups	player	item,player,ui	5
+AI_Cowboy	player	ui,player-later	4
 AI_CrabGreeter	world	ui	2
-AI_CrumbFace	player	item,ui	4
+AI_CrumbFace	player	item,ui,player	4
 AI_DartReceiver	player	item	1
-AI_DirectorGator	world	ui	4
-AI_DiveWidow	player	item	2
-AI_EarsMan	player	item,ui	5
-AI_EatChef	world	ui	2
+AI_DirectorGator	player	ui,player-later	4
+AI_DiveWidow	player	item,player	2
+AI_EarsMan	player	item,ui,player	8
+AI_EatChef	player	ui,player-later	2
 AI_EditorInflatable	player	item	1
 AI_EggFaceMan	player	item,ui	2
 AI_FlyWoman	player	item,ui	6
 AI_GeishaBathroom	world	ui	2
-AI_GeishaGreeter	player	item,ui	3
+AI_GeishaGreeter	player	item,player,ui	3
 AI_GeishaStreet	world	ui	2
-AI_GroceryCashier	player	item	2
-AI_GroceryMummy	world	ui	8
+AI_GroceryCashier	player	item,player,random	2
+AI_GroceryMummy	player	ui,player	8
 AI_HulaGirl	world		2
 AI_HunterThompson	world		2
 AI_JacuzziGoon	world	ui	2
 AI_LittleTheatreMan	world	ui	8
-AI_Mailbox	world	ui	3
+AI_Mailbox	player	ui,player-later	3
 AI_Mary	world		2
 AI_MissingShoe	player	item,ui	3
-AI_MistleToeWoman	world	ui	6
-AI_NPCSpider	world	ui	3
+AI_MistleToeWoman	player	player,ui	14
+AI_NPCSpider	player	ui,player-later	3
 AI_PigeonMan	world	ui	5
 AI_PoliceChief	player	item,player,ui	2
 AI_PunkBlondy	world	ui	1
 AI_PunkSynthia	world	ui	1
-AI_Realplicant	world	ui	2
-AI_Receptionist	world	ui	3
-AI_RingWrestler	world		1
+AI_Realplicant	player	player,ui	2
+AI_Receptionist	player	ui,player-later	3
+AI_RingWrestler	player	player-later	1
 AI_RobotGirl	player	item,ui	4
-AI_Secretary	world	ui	2
-AI_Security	world	ui	3
-AI_Shavee	world	ui	5
+AI_Secretary	player	ui,player-later	2
+AI_Security	player	ui,player-later	3
+AI_Shavee	player	ui,player	5
 AI_SpiderChef	player	item,ui	2
-AI_Surfer	world	ui	3
-AI_SushiAlleyTalker	player	item,ui	3
-AI_SushiPolice	world	ui	14
+AI_Surfer	player	player,ui	3
+AI_SushiAlleyTalker	player	item,random,ui,player	3
+AI_SushiPolice	player	player,random,ui	15
 AI_SushiWrestler	player	player,ui	2
-AI_SyndicateMan	player	item,ui	4
-AI_SyringeMan	world	ui	2
+AI_SyndicateMan	player	item,ui,player-later	4
+AI_SyringeMan	world	ui	10
 AI_TVMan	world		3
-AI_TikiBikini	player	item,ui	2
+AI_TikiBikini	player	item,player,ui	2
 AI_TikiCrazy	player	player,ui	2
-AI_TikiEditor	world		3
-AI_TikiElevatorOperator	world		1
-AI_TikiFruitLady	player	item,player,ui	21
+AI_TikiEditor	player	player	4
+AI_TikiElevatorOperator	player	player-later	1
+AI_TikiFruitLady	player	item,player,random,ui	22
 AI_TikiGenericTalker	player	item,ui	2
 AI_TikiReceptionist	world	ui	2
 AI_TrenchLacky	world	ui	2
-AI_TunnelDirector	world	ui	3
-AI_Washer	world	ui	16
+AI_TunnelDirector	player	ui,player	3
+AI_Washer	player	ui,player-later	16
 AI_WetworkTube	world	ui	3
-AI_Whizzer	player	item,ui	3
-ATMControl	player	item	4
+AI_Whizzer	player	item,random,ui,player-later	3
+ATMControl	player	item,player	4
 ATMGetAwayCar	player	item,player	8
 ActivateSnd	world		1
 ActivatorProxy	world		1
-ArcomVending	world		6
-ArtContemplate	player	item	3
+ArcomVending	player	player	6
+ArtContemplate	player	item,player	8
 AudioActivator	world		1
-BachDrawer	player	player	3
+BachDrawer	player	player	5
 BachFridge	world		4
 BachGolfCart	player	item,player,ui	10
-BachJacuzzi	player	item	3
+BachJacuzzi	player	item,player-later	3
 BachMicrowave	world		4
-BachOven	world		2
-BachToilet	player	item	1
-BachVideoScreen	world		4
-BacteriaItem	player	item	3
+BachOven	world		4
+BachToilet	player	item,player	2
+BachVideoScreen	player	player	4
+BacteriaItem	player	item,player	3
 BananaEdible	player	player	2
 BankSafetyDepositBox	world		2
-BankTerminalInfectable	player	item,ui	1
-Basketball	player	item	1
+BankTerminalInfectable	player	item,ui,player-later	1
+Basketball	player	item,player	5
 BasterPig	player	item,player	8
 BattleSpider	world		1
-BeatBoyController	world		2
-Bell	world		1
+BeatBoyController	player	player	5
+Bell	player	player-later	1
 BenchSitControl	player	player	2
-Bidet	world		3
+Bidet	player	player	8
 BikeParked	world		1
-BikerDude	world		2
-BlockbastardReturnSlot	player	item	2
+BikerDude	player	random,player-later	2
+BlockbastardReturnSlot	player	item,player,save	3
 BloodyMaryDrink	player	item,player	6
 BonusRoomDoor	level	level,player	6
-BowerFemale	world		2
+BowerFemale	world	random	2
 BowlingBall	world		1
 BoxActivator	world		2
 BoxTalkAchiever	world		1
 BoxTextActivator	world		2
 BrainDollMode	world		3
-BreadBag	world		1
+BreadBag	player	player	1
 Burner	world		3
-Button_Activator	world		1
+Button_Activator	player	player	1
 CabbageHobo	world		2
-CaffeineRush	world		1
-CakeLaptop	level	level,item	8
-CarActivator	level	level	4
-CarBait	world		6
-CardboardKnockOver	world		1
+CaffeineRush	player	player	12
+CakeLaptop	level	level,item,player,random	10
+CarActivator	level	level,player	5
+CarBait	player	player	7
+CardboardKnockOver	player	player	1
 CartCaller	world		1
-CartridgeItem	world		1
+CartridgeItem	player	player	1
 Centipizza	world		5
-ChumBucket	player	item,player	4
-ClawGame	player	item	4
-CleanDishes	world		2
+ChumBucket	player	item,player	5
+ClawGame	player	item,player	4
+CleanDishes	player	player-later	4
 ClockController	player	item,player	1
-CompVRController	world		1
+CompVRController	player	player	1
 ComputerTerminal	player	player	11
-CornScene	player	item	1
-Cutlass	world		1
-DarknetSwitch	world		2
+CornScene	player	item,player	1
+Cutlass	player	player-later	1
+DarknetSwitch	player	player	2
 DeadoidControl	player	item,player	3
-DegausserItem	world	ui	6
+DegausserItem	player	ui,player-later	6
 DeskGumSystem	world		1
 DirSitController	player	player	4
 DirSitControllerQuatre	level	level,player,ui	27
-DirectorContainer	world		3
+DirectorContainer	player	player-later	3
 DoNotEatText	world		1
 Domino	world		3
 DoorKnockGeneric	world	ui	2
 DowelBin	player	item	1
-DownloadFile	player	item	4
-DrinkableGlass	world		4
-EatObject	player	player	2
-EatSitControl	world		1
-EdwardScissorHedge	player	item	5
-EggNestControl	world		4
+DownloadFile	player	item,random,player	7
+DrinkableGlass	player	player	4
+EatObject	player	item,player	6
+EatSitControl	player	player	1
+EdwardScissorHedge	player	item,player	5
+EggNestControl	player	player	4
 EndMissionoyl	world		1
 EvilRoomDoor	world		1
-FN_Snowman	world		5
+FN_Snowman	player	player	5
 FireAlarm	world		4
-FloatInspectable	world		4
-FlyBehaviour	player	item	4
+FloatInspectable	player	player	6
+FlyBehaviour	player	item,random,player-later	4
 FlyExit	world		1
 FlyTiki	world	ui	3
 FroggerFrog	player	item,ui	7
-FroggerVisor	world		1
-FruitNinja	player	item	1
-FryingPan	world		3
+FroggerVisor	player	player	1
+FruitNinja	player	item,player	5
+FryingPan	world		4
 FunMachine	player	item	2
-FurnaceController	player	player	11
-GameMode	player	item	4
+FurnaceController	player	player,random	11
+GameMode	player	item,player	4
 GarbageCanRobo	world		1
 GarbageChute	player	item,player	4
 GarbageTrenchBody	world		1
-GarbageTrenchParent	world		2
-GatorMouth	world		5
-GiveTip	world	ui	3
+GarbageTrenchParent	player	player	2
+GatorMouth	level	level,player	6
+GiveTip	player	random,ui,player	3
 GloveBoxOpen	world		1
 GolfBallItem	player	item	1
-GolfCart	world		1
-Gong	level	level	4
-GraduationMelonControl	player	item	1
+GolfCart	player	player	3
+Gong	level	level	5
+GraduationMelonControl	player	item,player	1
 GroceryAbductee	world	ui	3
-GroceryBasketball	player	item	1
+GroceryBasketball	player	item,player	1
 GroceryBee	world		1
-GroceryBrainSkeleton	world		3
-GroceryBurgerStapler	world		1
+GroceryBrainSkeleton	player	player	3
+GroceryBurgerStapler	player	player	1
 GroceryCake	player	item,player	4
 GroceryCar	world		1
-GroceryCartRack	world		1
-GroceryCelery	player	item	1
-GroceryCheckoutNode	player	item	1
+GroceryCartRack	world	random	1
+GroceryCelery	player	item,player	1
+GroceryCheckoutNode	player	item,player	1
 GroceryClogs	world		1
-GroceryCoconut	world		1
-GroceryCoconutTree	world		1
-GroceryCopDonut	world		1
-GroceryCornHear	player	item	1
-GroceryDonut	player	item	1
-GroceryDonutSprinkle	world		1
-GroceryEsperanto	world		5
+GroceryCoconut	player	player	1
+GroceryCoconutTree	player	player	1
+GroceryCopDonut	player	player	1
+GroceryCornHear	player	item,player	1
+GroceryDonut	player	item,player	1
+GroceryDonutSprinkle	player	player	1
+GroceryEsperanto	world	random	5
 GroceryEyePencil	player	item,player	5
-GroceryEyeScanner	player	item	10
+GroceryEyeScanner	player	item,player	10
 GroceryFreezerDoor	world		2
 GroceryFurniture	world		2
-GroceryGasTank	world		1
-GroceryGravyKing	player	item	2
-GroceryGremlin	world		1
+GroceryGasTank	player	player-later	1
+GroceryGravyKing	player	item,player	2
+GroceryGremlin	player	player	1
 GroceryHotDog	world		1
-GroceryIceBox	player	item,player	2
-GroceryItemBase	world		1
+GroceryIceBox	player	item,player	3
+GroceryItemBase	player	player-later	1
 GroceryJerk	world		1
 GroceryJokeRadAway	world		1
-GroceryLettuce	world		1
+GroceryLettuce	player	player-later	1
 GroceryLicky	world		1
 GroceryLint	world		1
 GroceryMandibles	world		1
 GroceryMeatCase	player	player	6
 GroceryMeatCaseWeiner	world		2
-GroceryMoneyBin	player	item	1
+GroceryMoneyBin	player	item,player	1
 GroceryNTSC	world		1
-GroceryNest	player	item	1
-GroceryNoxious	player	item	4
+GroceryNest	player	item,player	1
+GroceryNoxious	player	item,player	4
 GroceryPie	world		3
-GroceryPig	world		2
+GroceryPig	player	player-later	2
 GroceryPineapple	player	item,player	6
-GroceryPollenFlower	world		4
+GroceryPollenFlower	player	player	4
 GroceryPrisonBars	player	item,player	4
 GroceryPrisonFile	world		1
-GroceryPrisonPushups	world		1
+GroceryPrisonPushups	player	player	1
 GrocerySanta	player	player,ui	9
 GrocerySitControl	player	item,player	3
 GrocerySoup	player	item,player	2
 GrocerySprayCan	player	item,player	1
 GroceryTVDinner	world		3
-GroceryTexasCath	world		3
+GroceryTexasCath	player	item	4
 GroceryTreeDowel	player	item,player	1
 GroceryVehicle	world		1
-GroceryVendingMerchant	world		6
-GroceryVendingProprietor	world		1
-GroceryVideoPhone	world		2
+GroceryVendingMerchant	world	random	6
+GroceryVendingProprietor	player	player	2
+GroceryVideoPhone	player	player-later	2
 GroceryWatermelon	world		1
-GroceryWeinerBalloon	player	item	1
+GroceryWeinerBalloon	player	item,player	1
 GroceryZebraEgg	world		11
 GroceryZombieRing	player	item	1
 Guestbook	world		1
-HairItem	world		4
-HampsterBall	world		3
-HighHeelsPretty	world		1
+HairItem	player	player-later	4
+HampsterBall	player	player	3
+HighHeelsPretty	player	player	1
 HoverBalloon	world		1
-IncenseActivator	world		3
-Inhaler	world		1
-IntroBasicComp	world		11
+IncenseActivator	player	player	3
+Inhaler	player	player	7
+IntroBasicComp	world	random	11
 IntroLustigLine	world		1
-JPWaterCup	world		3
-JelloSpoon	player	item	1
+JPWaterCup	world		4
+JelloSpoon	player	item,player	8
 KatanaPackage	player	player	6
-KidneyItem	world		2
+KidneyItem	player	player	2
 KnifeJoggerBox	world		1
-KrunchGrocery	player	item	1
-LabCompTeleport	player	item	2
-LabScanner	player	item	7
-LemonPuckerActivator	world		1
-LightActivator	world		2
-LipstickItem	world		2
-Lobster	player	item,player	17
-MagazineController	world		2
-MailInRebateForKatana	player	item	2
-MasterPunchCard	world		1
-MatrixSpoon	world		3
-Microscope	player	item	3
+KrunchGrocery	player	item,player	1
+LabCompTeleport	player	item,player	2
+LabScanner	player	item,player	7
+LemonPuckerActivator	player	player	1
+LightActivator	player	player	2
+LipstickItem	player	player	2
+Lobster	player	item,player,random	21
+MagazineController	player	player	2
+MailInRebateForKatana	player	item,player	2
+MasterPunchCard	player	player	1
+MatrixSpoon	world		4
+Microscope	player	item,player	3
 MissionItem	player	item,player	11
-MouthWash	player	item	8
+MouthWash	player	item,player	11
 NecroSndTrig	world		2
 Newsbox	player	item	10
 NewsboxNormal	player	item	2
-Newspaper	player	item	2
-NoodleBowl	world		2
-NoseLock	player	item	2
+Newspaper	player	item,player	3
+NoodleBowl	player	player	5
+NoseLock	player	item	4
 OptimizationSwitch	world		1
-OtherSuitcase	world		1
+OtherSuitcase	player	player	1
 POITalker	world	ui	2
 PaintingCycler	world		1
 ParentActivator	world		1
 ParentNotifier	world		1
-ParrotDancer	world		3
-PetBird	player	item	5
-PetComputer	player	item,player	10
-PheromoneItem	world		1
-PhoneBoothKeypad	world		1
-Photocopier	player	item,player	6
-PhreakPhone	player	item	3
+ParrotDancer	player	player	3
+PetBird	player	item,player	8
+PetComputer	player	item,player	12
+PheromoneItem	player	player-later	1
+PhoneBoothKeypad	player	player	1
+Photocopier	player	item,player,random	15
+PhreakPhone	player	item,player	3
 PhreakPhoneBody	world		1
 Pig	world		1
 Pigeon	world	save	3
-PigeonPieItem	world		4
-PillowFightWoman	world	ui	7
-PizzaLaptop	level	level,item,player	8
-PizzaTypewriter	player	item	4
+PigeonPieItem	world		7
+PillowFightWoman	player	player,random,ui	9
+PizzaLaptop	level	level,item,player	13
+PizzaTypewriter	player	item,player	4
 Player_Activate	world		1
 PoolSitController	player	item,player	2
 PostBox	player	item,player	7
-PrayingMantis	world		5
+PrayingMantis	world	random	5
 PrisonCake	world		1
-PullCord	player	item	1
-PunchOutBoxer	world		3
+PullCord	player	item,player	8
+PunchOutBoxer	player	random,player-later	3
 RPGHerb	world		4
-RansomItem	world		3
+RansomItem	player	player-later	3
 RansomNote	world		1
-RecordDisc	world		2
-RecordPlayer	player	item	6
-RoastChickenGrocery	world		1
-RoomDoor	player	item	2
-SandItem	player	item	4
+RecordDisc	world		3
+RecordPlayer	player	item,player	8
+RoastChickenGrocery	player	player-later	1
+RoomDoor	player	item,player	2
+SandItem	player	item,player	4
 ScratchingPost	world		3
 Shatter	world		1
 SitActivator	player	item,player	1
 SitController	player	item,player	4
 SlippersNewsbox	player	item	1
-SlippersNewspaper	player	item	2
+SlippersNewspaper	player	item,player	3
 SlotActivator	world		1
 SmellingSalts	world		1
-SnakeCasual	world		1
+SnakeCasual	player	player-later	1
 SneezeGunCollectible	world		1
-SolitaireVictim	world	ui	2
-SpiderGarbageCan	world		5
-SpiderItem	player	item	1
-SpinBottle	player	item	2
-SpinBottleWoman	world	ui	1
+SolitaireVictim	world	ui	4
+SpiderGarbageCan	world	random	5
+SpiderItem	player	item,player	1
+SpinBottle	player	item,player,ui	16
+SpinBottleWoman	player	ui,player-later	1
 SpitRotatorTrig	world		2
 SpitTrig	player	item	2
 StandingInteraction	player	item,player	1
 StealItem	world		1
-SushiOptimizer	player	item	7
+SushiOptimizer	player	item,player	7
 TextShatter	world		1
 TheatreEnter	player	item,player	3
-ThunderbirdsMathEmitter	world		4
-TikiCyborg	world		3
+ThunderbirdsMathEmitter	world	random	4
+TikiCyborg	world	random	3
 TikiRoomReturnDoor	world		2
-TikiSynth	world		2
-TikiTurtle	world		2
-ToenailWoman	player	item,ui	11
-ToiletThrow	world		1
-ToothbrushVictim	player	item,ui	7
-TouristScope	world		6
+TikiSynth	world	random	2
+TikiTurtle	player	player,random	2
+ToenailWoman	player	item,ui,player	11
+ToiletThrow	player	player	1
+ToothbrushVictim	player	item,random,ui	7
+TouristScope	player	player	6
 TouristScopeBond	player	player,ui	18
 Trigger_Transport	player	item,player	2
-TubGoon	world		1
+TubGoon	player	player,random,ui	10
 Turnstyle	world		1
-TwisterGame	player	item	5
+TwisterGame	player	item,player	5
 UVLightItem	player	item	1
 UVLightRay	world		1
 UkeleleTemp	world		2
 VIPSitControl	player	item,player	4
-VectorPathActivator	world		1
+VectorPathActivator	player	player-later	2
 VendingEdible	world		1
-VendingMachineBase	world		1
+VendingMachineBase	player	player-later	1
 Vibrolux	world		2
 VirtualBoyController	player	item,player	9
-WQArmour	world		1
+WQArmour	world	random	1
 WQItemHealth	world		1
 WQItemPrenup	world		1
-WQItemToast	player	player	3
-WQJacuzziActivator	world		2
-WQTouristTelescope	world		3
+WQItemToast	player	player	5
+WQJacuzziActivator	player	player	2
+WQTouristTelescope	player	player	3
 WQWrestleBelt	world		1
 WWBSODControl	player	player	2
-WWBSODScreen	world		2
-WWCoffeeControl	level	level,item	15
+WWBSODScreen	world		3
+WWCoffeeControl	level	level,item,player	15
 WWVideocard	world		1
-WaterCooler	world		8
+WaterCooler	player	player	23
 WaterCoolerCup	world		2
-WateringCan	player	item	6
+WateringCan	player	item,player	6
 WeddingQuakeLauncher	level	level	1
-WetworkButterflyControl	world		2
-WetworkPantsControl	world	ui	4
+WetworkButterflyControl	world		4
+WetworkPantsControl	world	ui	5
 WetworkUpgrader	player	item,ui	3
-WrestlingChairItem	world		1
+WrestlingChairItem	player	player-later	1
 WriteLetter	world		3
-XeroxPaper	world		1
-XeroxPark	player	item	2
-hydrant	world		3
+XeroxPaper	player	player	1
+XeroxPark	player	item,player	2
+hydrant	player	player-later	3
