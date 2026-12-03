@@ -12,6 +12,7 @@ namespace JazzpunkCoop
     //   -probeQuit                quit after the dump
     public class Probe : MonoBehaviour
     {
+        float _delay = 3f;
         string _level, _tree; bool _dump, _quit, _requested, _done;
         float _menuSeenAt = -1f, _levelLoadedAt = -1f;
 
@@ -23,6 +24,7 @@ namespace JazzpunkCoop
                 if (a[i] == "-probeLevel" && i + 1 < a.Length) _level = a[i + 1];
                 if (a[i] == "-probeDump") _dump = true;
                 if (a[i] == "-probeQuit") _quit = true;
+                if (a[i] == "-probeDelay" && i + 1 < a.Length) _delay = float.Parse(a[i + 1]);
                 if (a[i] == "-probeTree" && i + 1 < a.Length) _tree = a[i + 1];
             }
             Plugin.Log.LogInfo("PROBE args level=" + (_level ?? "-") + " dump=" + _dump + " quit=" + _quit);
@@ -38,7 +40,7 @@ namespace JazzpunkCoop
         void Update()
         {
             float t = Time.realtimeSinceStartup;
-            if (_level != null && !_requested && _menuSeenAt >= 0 && t - _menuSeenAt > 3f)
+            if (_level != null && !_requested && _menuSeenAt >= 0 && t - _menuSeenAt > _delay)
             {
                 _requested = true;
                 Plugin.Log.LogInfo("PROBE loading " + _level);

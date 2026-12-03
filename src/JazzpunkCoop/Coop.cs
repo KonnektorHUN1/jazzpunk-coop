@@ -84,6 +84,17 @@ namespace JazzpunkCoop
             catch (Exception e) { Status = "join failed: " + e.Message; Plugin.Log.LogError("COOP " + Status); Net = null; return false; }
         }
 
+        public bool StartJoinSteam(ulong hostSteamId)
+        {
+            Stop();
+            Net = new Net(); Net.JoinSteam(hostSteamId, Name);
+            Status = "connected via Steam";
+            Plugin.Log.LogInfo("COOP joining Steam host " + hostSteamId);
+            return true;
+        }
+
+        float _nextPing;
+
         public void Stop()
         {
             if (Net == null) return;
@@ -148,8 +159,11 @@ namespace JazzpunkCoop
 
         void Update()
         {
+            SteamLobby.Tick();
             if (Net == null) return;
-            foreach (var m in Net.Drain()) Handle(m);
+            if (Time.realtimeSinceStartup >= _nextPing) { _nextPing = Time.realtimeSinceStartup + 1f; Net.Broadcast(Net.Build(MsgType.Ping, null), -1); Net.CheckSteamTimeouts(); }
+            foreach (var m in Net.Drain()) { Handle(m); if (Net == null) break; }
+            if (Net == null) return; // stopped while handling (lost the host)
             Snapshot.Tick();
             if (!Net.IsHost && Snapshot.Pending != null && MenuReady && !Application.isLoadingLevel) Snapshot.ApplyPending();
             if (Net.IsHost && _resendAt >= 0 && Time.realtimeSinceStartup >= _resendAt) { _resendAt = -1; Snapshot.Send(null); }
@@ -264,7 +278,7 @@ namespace JazzpunkCoop
                 case MsgType.Leave:
                     Plugin.Log.LogInfo("COOP peer " + m.From + " left (" + Net.LastError + ")");
                     if (Net.IsHost) { Remove(m.From); Names.Remove(m.From); SendNames(); }
-                    else { Plugin.Log.LogWarning("COOP lost connection to host"); Status = "lost connection to host"; }
+                    else { Plugin.Log.LogWarning("COOP lost connection to host"); SteamLobby.Leave(); Stop(); Status = "lost connection to host"; MultiplayerMenu.Feedback = "Lost connection to host"; }
                     break;
             }
         }

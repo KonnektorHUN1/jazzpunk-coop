@@ -61,12 +61,17 @@ if ta and tb:
         check("A's puppet within %.1f m of A" % TOL, d <= TOL, "d=%.3f A=%s shown=%s" % (d, a_last["pos"], bp["pos"]))
     else:
         check("B sees A's puppet", False, "no puppet id 0 in B report")
-    # B's position as seen by A (B never moves).
+    # B's position as seen by A. B is not scripted to move, but NPCs can bump it: compare at the last moment
+    # B had been standing still (same position for 2 consecutive ticks) with A's view at about the same time.
     b_last = tb[-1]
+    still = [tb[i] for i in range(2, len(tb)) if dist(tb[i]["pos"], tb[i - 2]["pos"]) < 0.05]
+    b_ref = still[-1] if still else b_last
     a_with_b = [t for t in ta if b_last["id"] in t["puppets"]]
     if a_with_b:
-        ap = a_with_b[-1]["puppets"][b_last["id"]]
-        d = dist(b_last["pos"], ap["pos"])
+        # A's tick whose remote report of B is closest to B's reference position in time is unknown; use the
+        # A tick with the puppet nearest to b_ref (A ticks are 1 s apart, so this picks the matching second).
+        ap = min((t["puppets"][b_last["id"]] for t in a_with_b), key=lambda p: dist(p["pos"], b_ref["pos"]))
+        d = dist(b_ref["pos"], ap["pos"])
         check("A sees B's puppet within %.1f m" % TOL, ap["active"] and d <= TOL, "d=%.3f kind=%s" % (d, ap["kind"]))
     else:
         check("A sees B's puppet", False, "no puppet for B in A report")

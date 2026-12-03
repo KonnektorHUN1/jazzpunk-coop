@@ -21,9 +21,9 @@ player who joins late gets the host's story progress. Shared items and internet 
 | Path | What |
 |---|---|
 | `src/JazzpunkCoop/` | The plugin (C# 7.3, targets the game's own .NET 3.5 Mono). `build.sh` compiles with the .NET SDK's Roslyn against the game's `Managed` DLLs. |
-| `build/JazzpunkCoop.dll` | Build of the current source (sha256 `4233e4c0e4a949bae99687d7628fa97662a4636e8a039428ada895fe127bdcce`; `build.sh` is deterministic, so a rebuild must match). |
+| `build/JazzpunkCoop.dll` | Build of the current source (sha256 `957b55a8025485d4b0bf3186d125f1547971fc8417a1621d37d2d1baca1d6a47`; `build.sh` is deterministic, so a rebuild must match). |
 | `install/BepInEx-entrypoint.txt` | The BepInEx config change Jazzpunk needs (default entrypoint crashes Unity 4). |
-| `harness/` | Bot test scripts: `run_level.sh` (single client scene dump), `two_clients.sh` (presence), `interact_test.sh` (interaction sync), `exit_test.sh` (client-triggered level exit), `late_join_test.sh` (story snapshot on join). Checkers in Python. |
+| `harness/` | Bot test scripts: `run_level.sh` (single client scene dump), `two_clients.sh` (presence), `interact_test.sh` (interaction sync), `exit_test.sh` (client-triggered level exit), `late_join_test.sh` (story snapshot on join), `host_load_test.sh`, `config_test.sh`, `mp_menu_test.sh` (Multiplayer in the game menu), `steam_fake_test.sh` (Steam path on a fake Steam); `launch_b.sh` starts client B with a retry. Checkers in Python. |
 | `tools-src/` | `classify_activate.py` (static census of the 370 `Activate` receivers from decompiled code) and `gen_policy.py` (makes `Policy.cs`). |
 | `games/jazzpunk/` | `NOTES.md` (everything), `activate_census.tsv` (class -> world/player/level policy). |
 
@@ -33,7 +33,7 @@ with `ilspycmd -p`), downloads, test screenshots, `local/`.
 ## How it works (short)
 
 - **Loader:** BepInEx 5.4.21 x86 with the entrypoint moved to `Assembly-CSharp.dll` `SteamManager.Awake`.
-- **Transport:** plain TCP, host relays (`Net.cs`). Config file + F8 menu (`Plugin.cs`, `Menu.cs`); bots use `-coopHost <port> [-coopBind <ip>]`, `-coopJoin <ip:port>`, `-coopName <name>`.
+- **Transport:** TCP or Steam P2P (friends-only lobby, invites; `SteamLobby.cs`), host relays (`Net.cs`). Multiplayer entry in the game's own menu (`MultiplayerMenu.cs`). Config file + F8 menu (`Plugin.cs`, `Menu.cs`); bots use `-coopHost <port> [-coopBind <ip>]`, `-coopJoin <ip:port>`, `-coopName <name>`.
 - **Presence:** 20 Hz position/yaw/pitch; remote players drawn as the game's basic black human NPC
   (mesh `polymsh2`, material `Human_NPC_01-human_white_tie_01`) harvested from the running game and cached in
   `BepInEx/cache/coop_human_model.bin` (`Puppet.cs`). Name tags.
@@ -46,10 +46,12 @@ with `ilspycmd -p`), downloads, test screenshots, `local/`.
 ## Playing (once a build is ready for friends)
 
 Each player needs Jazzpunk: Director's Cut (Steam), BepInEx 5.4.21 x86 with the entrypoint change in
-`install/BepInEx-entrypoint.txt`, and `JazzpunkCoop.dll` in `BepInEx/plugins/`. Then in game press **F8**:
-the host starts a level and presses **Host**; friends type the host's address and press **Join**. Settings are
-remembered in `BepInEx/config/jazzpunk.coop.cfg`. The host's TCP port (default 27960) must be reachable,
-so over the internet this needs port forwarding or a VPN until Steam invites exist. No installer yet.
+`install/BepInEx-entrypoint.txt`, and `JazzpunkCoop.dll` in `BepInEx/plugins/`. In the game's main menu (or the
+pause menu) choose **Multiplayer**:
+- **Host Game**, then **Invite Steam Friends** (Steam overlay or pick a friend from the list). Friends accept the
+  Steam invite or use Join Game in the Steam friends list. *Steam path not yet tested against real Steam.*
+- or **Join by IP** (host's address and port, default 27960; the host must forward the port or use a VPN).
+F8 opens a small debug menu with the same options. Settings live in `BepInEx/config/jazzpunk.coop.cfg`. No installer yet.
 
 ## Test setup (one PC, two clients)
 
@@ -68,10 +70,11 @@ so over the internet this needs port forwarding or a VPN until Steam invites exi
 - Level exit fired by a client (`exit_test.sh`): **6/6**, host loads it and both end up together.
 - Story on late join (`late_join_test.sh`): **8/8**. Of 50 story keys the game reads back on load, 0 differ between host and late joiner (pigeon positions and keys vanilla never reloads are excluded). Control without the snapshot: 5 keys differ. Host loading a save mid-session (`host_load_test.sh`): 8/8, control 7 keys differ.
 - Config file + F8 menu, joining by pressing Join (`config_test.sh`): 11/11.
+- Multiplayer in the game's main menu, host and join by IP (`mp_menu_test.sh`): 11/11. Steam path on a fake Steam (UDP, fake SteamIDs; `steam_fake_test.sh`): late join 8/8, host loss detected in ~22 s. **Real Steam: untested.**
 
 ## Next steps
 
-1. Steam P2P / invites so friends can join without port forwarding (playbook `networking-steam-spacewar.md`; the game ships Steamworks).
+1. Test Steam invites against real Steam: one-account smoke test (lobby, overlay), then a real two-account join with a friend.
 2. Story sync on more levels; periodic or event-driven resync.
 3. Player-bound interactions visible to others (items, NPCs reacting to the actor): NPC ownership by the host (playbook `actor-ownership.md`).
 4. Randomness in replayed scripts (seed `Random` per object id); find why client B sometimes exits during startup (`launch_b.sh` retries it).

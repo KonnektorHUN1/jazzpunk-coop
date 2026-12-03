@@ -13,7 +13,7 @@ namespace JazzpunkCoop
     //   -botQuitAfter <t>    quit at <t>
     public class Bot : MonoBehaviour
     {
-        float _walkAt = -1, _shotAt = -1, _quitAt = -1; string _report, _shotFile;
+        float _walkAt = -1, _shotAt = -1, _quitAt = -1, _quitAbs = -1; string _report, _shotFile;
         float _levelT0 = -1; string _level; bool _walked, _shot;
         float _nextReport; Vector3 _walkOrigin; int _walkLeg = -1; float _legT;
         Camera _shotCam;
@@ -58,12 +58,15 @@ namespace JazzpunkCoop
 
         void Update()
         {
+            // Quit timer runs even after the connection is gone (a client that loses the host resets to offline).
+            if (_quitAbs > 0 && Time.realtimeSinceStartup >= _quitAbs) { _quitAbs = -1; Line("QUIT"); Application.Quit(); return; }
             var coop = Coop.I; if (coop == null || coop.Net == null) return;
             var pc = coop.LocalPlayer;
             if (pc == null) { _levelT0 = -1; return; }
             if (_levelT0 < 0 || _level != Application.loadedLevelName)
             {
                 _levelT0 = Time.realtimeSinceStartup; _level = Application.loadedLevelName;
+                if (_quitAt >= 0 && _quitAbs < 0) _quitAbs = _levelT0 + _quitAt;
                 Line("LEVEL " + _level + " id=" + coop.Net.LocalId);
             }
             float t = Time.realtimeSinceStartup - _levelT0;
@@ -118,12 +121,6 @@ namespace JazzpunkCoop
                 Line(sb.ToString());
             }
 
-            if (_quitAt >= 0 && t >= _quitAt)
-            {
-                Line("QUIT");
-                _quitAt = -1;
-                Application.Quit();
-            }
         }
 
         void Walk(PlayerController pc, float t)

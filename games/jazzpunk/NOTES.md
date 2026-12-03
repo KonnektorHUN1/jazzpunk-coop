@@ -290,3 +290,28 @@ Keys saved but never read back by vanilla Load in this level (not compared, also
 
 ### Regression batch (build sha256 `4233e4c0e4a949bae99687d7628fa97662a4636e8a039428ada895fe127bdcce`, plugin 0.2.0)
 host_load 8/8 (0/50 keys differ) · host_load control (`-coopNoSnapshot`) 5/5 with 7 differing keys · late_join 8/8 · interact (consulate) 5/5 · exit 6/6 · presence 11/11 · config/menu 11/11. No client start failures in this batch.
+
+## Phase 5d: Multiplayer in the game's own menu + Steam invites (2026-12-03)
+
+### Main menu (built, `MultiplayerMenu.cs`) — observations from `MainMenu.cs`
+- Items are a string array `_titleArr` (title: `_titleBeginArr`, pause: `_titleFullArr`; the game also builds trimmed copies, e.g. without "Load" when there are no saves). `OnGUI` calls `SetupRectangles()` every frame and draws each item with `_style` / `_highlightedStyle` (`BuildMenuItem`); `SelectMenuItem(int)` switches on the item text. `_rectArr` has 9 slots but only 0–6 are animated in -> **max 7 items per list**.
+- Design: let the game draw our items. `OnGUI` prefix inserts "Multiplayer" before "Options" into whatever top-level list is showing; choosing it swaps `_titleArr` to our page; a `SelectMenuItem` prefix handles our item texts. Same font, colours, highlight, mouse/keyboard/gamepad navigation and `sfx/guiSwitch` sound as the game.
+- Pages: root (Host Game / Join by IP / Back; when connected: status, Invite Steam Friends, Stop Hosting or Disconnect), Join by IP (Address, Port, Connect, Back — selecting a field enters typing mode: `_lockdownBln` locks the game's menu input, `Input.inputString`, Enter/Esc to finish), Invite (Open Steam Overlay, 3 online friends per page, More Friends, Back).
+- Screenshots checked: title menu shows `Start New Game / Chapter Select / Multiplayer / Options / Extras* / Quit Game`; pause menu `Continue / Save / Objectives* / Multiplayer / Options / Exit To Main Menu`; Join page in the same orange script font, selected item white.
+- **Not tested by a bot:** real keyboard typing in the address field (bot sets the field directly with `@addr=`).
+
+### Steam (built, `SteamLobby.cs`, `Net.cs` Steam peers)
+- Uses the game's own Steamworks.NET (`Assembly-CSharp-firstpass`, `using Steamworks`) and app id 250260; `SteamManager.Update` calls `SteamAPI.RunCallbacks`, so `Callback<T>`/`CallResult<T>` are used. `SteamManager.Initialized` must not be used (its `Instance` getter creates a second SteamManager, which throws); read `s_instance`/`m_bInitialized` instead.
+- Host: `CreateLobby(FriendsOnly, 4)` -> `SetLobbyData`, rich presence `connect = +connect_lobby <id>`; invite via `ActivateGameOverlayInviteDialog` or `InviteUserToLobby` from our friends page (`GetFriendCount(Immediate)`, online only). Accepts `P2PSessionRequest` from lobby members + polls `AcceptP2PSessionWithUser` for members every 2 s. `AllowP2PPacketRelay(true)`.
+- Joiner: `GameLobbyJoinRequested` (invite accepted in game), `GameRichPresenceJoinRequested` (Join Game), or `+connect_lobby <id>` / `-steamjoin <id>` on the command line -> `JoinLobby` -> `LobbyEnter` -> P2P to `GetLobbyOwner`.
+- Transport: one P2P reliable packet per frame (old `ISteamNetworking`, channel 0); `Ping` every 1 s from everyone; a Steam peer silent for 20 s is dropped (no disconnect event). Client losing the host resets to offline.
+- `[Steam] Enabled` (config) / `-coopNoSteam`: all IP-path bot tests run with Steam off so they never create lobbies on the owner's account.
+
+### QA
+- `mp_menu_test.sh` (Steam off): A Multiplayer > Host Game, B Multiplayer > Join by IP > Connect; presence **11/11**.
+- `steam_fake_test.sh`: `-coopFakeSteam <n>` swaps the Steam calls for UDP on localhost with fake SteamIDs (1001, 1002); covers everything after the Steam API (peer creation on Hello, framing, snapshot over P2P, timeout). A hosts from the menu, B launched like an accepted invite (`-steamjoin 1001`): **8/8, 0 of 50 story keys differ**; host killed -> B noticed after ~22 s ("lost connection to host").
+- **Not tested:** anything that talks to real Steam (lobby create/enter, callbacks, overlay, InviteUserToLobby, real P2P). Needs the owner's OK for a one-account smoke test (lobby create, overlay) and a second account/friend for a real join.
+
+### Regression (build sha256 `957b55a8025485d4b0bf3186d125f1547971fc8417a1621d37d2d1baca1d6a47`, plugin 0.3.0)
+steam_fake 8/8 + host-loss detected (~22 s) · mp_menu 11/11 · late_join 8/8 · exit 6/6 · config 11/11 · interact (consulate) 5/5.
+Fixes found by the batch: (1) the bot's quit timer only ran while connected, so a client that lost the host (and now resets to offline) never quit -> timer is now independent of the connection; (2) presence check compared B's very last position while an NPC had just bumped B 3 m and A's puppet was still interpolating -> compare at the last moment B had been still for 2 ticks. Network data was right in both cases.

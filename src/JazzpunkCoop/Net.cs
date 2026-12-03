@@ -8,7 +8,7 @@ using System.Threading;
 namespace JazzpunkCoop
 {
     // Wire format: [u16 length][u8 type][payload]; length counts type+payload. Little-endian via BinaryWriter.
-    public enum MsgType : byte { Hello = 1, Welcome = 2, State = 3, Level = 4, Leave = 5, Names = 6, Interact = 7, InteractRequest = 8, Checkpoint = 9, LevelRequest = 10, Snapshot = 11 }
+    public enum MsgType : byte { Hello = 1, Welcome = 2, State = 3, Level = 4, Leave = 5, Names = 6, Interact = 7, InteractRequest = 8, Checkpoint = 9, LevelRequest = 10, Snapshot = 11, Ping = 12 }
 
     public class Msg
     {
@@ -19,6 +19,8 @@ namespace JazzpunkCoop
     {
         public int Id; public string Name = "?";
         public TcpClient Tcp; public NetworkStream Stream;
+        public ulong SteamId;            // != 0: a Steam P2P peer (no socket)
+        public float LastHeard;          // Steam peers: realtime of the last packet
         public readonly object WriteLock = new object();
         public volatile bool Alive = true;
     }
@@ -120,6 +122,7 @@ namespace JazzpunkCoop
         public void SendRaw(Peer p, byte[] frame)
         {
             if (p == null || !p.Alive) return;
+            if (p.SteamId != 0) { if (!SteamLobby.Send(p.SteamId, frame)) LastError = "steam send to " + p.SteamId + " failed"; return; }
             try { lock (p.WriteLock) p.Stream.Write(frame, 0, frame.Length); }
             catch (Exception e) { LastError = "send " + p.Id + ": " + e.Message; p.Alive = false; }
         }
@@ -137,6 +140,58 @@ namespace JazzpunkCoop
         }
 
         public void SetLocalId(int id) { LocalId = id; }
+
+        // ---- Steam P2P peers (main thread only) ----------------------------------------------------------------
+        public ulong SteamHost { get { return (!IsHost && _server != null) ? _server.SteamId : 0; } }
+
+        public void JoinSteam(ulong hostSteamId, string name)
+        {
+            IsHost = false; LocalId = -1;
+            _server = new Peer { Id = 0, SteamId = hostSteamId, LastHeard = UnityEngine.Time.realtimeSinceStartup };
+            Send(_server, MsgType.Hello, w => w.Write(name ?? "player"));
+        }
+
+        // A P2P packet carries exactly one frame ([u16 len][u8 type][body]).
+        public void InjectSteam(ulong from, byte[] data, int len)
+        {
+            if (len < 3) return;
+            Peer p = null;
+            if (IsHost)
+            {
+                lock (_clients) foreach (var c in _clients) if (c.SteamId == from) { p = c; break; }
+                if (p == null)
+                {
+                    if ((MsgType)data[2] != MsgType.Hello) return; // strangers must start with Hello
+                    lock (_clients) { p = new Peer { Id = _nextId++, SteamId = from }; _clients.Add(p); }
+                }
+            }
+            else
+            {
+                if (_server == null || _server.SteamId != from) return;
+                p = _server;
+            }
+            p.LastHeard = UnityEngine.Time.realtimeSinceStartup;
+            int flen = data[0] | (data[1] << 8);
+            if (flen + 2 > len) return;
+            var body = new byte[flen - 1];
+            Buffer.BlockCopy(data, 3, body, 0, flen - 1);
+            lock (_inbox) _inbox.Enqueue(new Msg { Type = (MsgType)data[2], From = p.Id, Body = body });
+        }
+
+        // Steam P2P has no disconnect event: a peer silent for 20 s is gone (everyone pings every second).
+        public void CheckSteamTimeouts()
+        {
+            float now = UnityEngine.Time.realtimeSinceStartup;
+            var dead = new List<Peer>();
+            if (IsHost) { lock (_clients) foreach (var c in _clients) if (c.SteamId != 0 && now - c.LastHeard > 20f) dead.Add(c); }
+            else if (_server != null && _server.SteamId != 0 && _server.Alive && now - _server.LastHeard > 20f) dead.Add(_server);
+            foreach (var d in dead)
+            {
+                d.Alive = false; LastError = "steam peer " + d.Id + " timed out";
+                if (IsHost) lock (_clients) _clients.Remove(d);
+                lock (_inbox) _inbox.Enqueue(new Msg { Type = MsgType.Leave, From = d.Id, Body = new byte[0] });
+            }
+        }
 
         public void Close()
         {
