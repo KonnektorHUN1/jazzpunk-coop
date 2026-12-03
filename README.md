@@ -1,83 +1,120 @@
-# Jazzpunk: Director's Cut — co-op mod (work in progress)
+# Jazzpunk Co-op
 
-A BepInEx plugin that adds online co-op to Jazzpunk: Director's Cut (Steam appid 250260, buildid 2159353,
-Unity 4.7.2f1, Mono, 32-bit). Built by Claude agents following the
-[coop-anything playbook](https://github.com/cranebeaker/coop-anything) (`AGENTS.md`).
+**Online co-op for _Jazzpunk: Director's Cut_ — play the story together with friends, over Steam invites or by IP.**
 
-**Not playable with friends yet.** Two copies of the game connect, see each other, share world interactions and level exits, and a
-player who joins late gets the host's story progress. Shared items and internet play (Steam) are not done.
+An unofficial, free fan mod (a [BepInEx](https://github.com/BepInEx/BepInEx) plugin). Not affiliated with or endorsed
+by Necrophone Games or Adult Swim Games. You need your own copy of Jazzpunk: Director's Cut on Steam.
 
-## For the next agent: start here
+**Website:** https://konnektorhun1.github.io/jazzpunk-coop/ · **Download:** [latest release](https://github.com/KonnektorHUN1/jazzpunk-coop/releases/latest)
 
-1. Read `games/jazzpunk/NOTES.md` top to bottom. It is the lab notebook: every test, failure, fix and
-   source, with observations / derived / unknown kept apart. This README is only the summary.
-2. Follow the playbook's ground rules (`AGENTS.md` in coop-anything): never touch the owner's real install
-   or saves, ask before installs/downloads/publishing, verify before claiming, no game files in git.
-3. The owner's machine-specific state (install path etc.) lives in `local/`, which is git-ignored and **not
-   in this repo**. Recreate it on a new machine.
+> **Status: early alpha (0.3.0).** Everything below "Fully synced" passed automated tests with two real game clients,
+> but the mod has **not yet been played by real people over the internet**. Expect bugs; please report them.
 
-## What exists
+## Install (Windows)
+
+1. Download `JazzpunkCoopInstaller.exe` from the [latest release](https://github.com/KonnektorHUN1/jazzpunk-coop/releases/latest).
+2. Run it. It finds Jazzpunk in your Steam libraries (or click **Browse** and pick the `Jazzpunk` folder). Click **Install**.
+3. Click **Launch from Steam** (or start Jazzpunk from Steam as usual).
+4. In the game's main menu choose **Multiplayer**.
+
+Every player needs the mod. **Uninstall** in the same installer puts the game folder back exactly as it was.
+Windows SmartScreen may warn because the installer isn't code-signed: *More info → Run anyway*.
+
+<details><summary>Manual install</summary>
+
+1. Download [BepInEx 5.4.21 x86](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.21) (`BepInEx_x86_5.4.21.0.zip`,
+   SHA-256 `f89f3f6b97e8f486ec8eeea489415d058233240fd6de79b3cbdd90e601fa6bbf`) and unzip it into `…\steamapps\common\Jazzpunk\windows\`.
+2. Put `JazzpunkCoop.dll` (from the release, or `build/` in this repo) into `windows\BepInEx\plugins\`.
+3. Start the game once, close it, and in `windows\BepInEx\config\BepInEx.cfg` set:
+   ```
+   [Preloader.Entrypoint]
+   Assembly = Assembly-CSharp.dll
+   Type = SteamManager
+   Method = Awake
+   ```
+   (Jazzpunk runs on Unity 4.7.2, which crashes with BepInEx's default entrypoint.)
+</details>
+
+## How to play
+
+In the main menu (or the pause menu in a level) choose **Multiplayer**:
+
+- **Host Game** — start hosting, then **Invite Steam Friends** (Steam overlay, or pick a friend from the list in the
+  menu). Friends accept the invite, or right-click you in Steam → **Join Game**. No IPs, no port forwarding.
+- **Join by IP** — type the host's address and port (default **27960**). The host must forward that TCP port or you
+  use a VPN (e.g. a LAN-style VPN).
+
+The host decides the level: start or load a game after hosting and everyone follows. Players who join later get the
+host's story progress. The Multiplayer page lists everyone in the session by Steam name. **F8** opens a small backup
+menu. Settings: `windows\BepInEx\config\jazzpunk.coop.cfg`.
+
+## What's synced
+
+### ✅ Fully synced (passes automated two-client tests)
+- **Seeing each other:** other players appear as the game's black, white-tie human with a name tag; positions match within 0.5 m (0.000 m once settled).
+- **Levels:** the host chooses; everyone follows. A level exit taken by any player moves everyone (the host loads it).
+- **Story progress on join:** a late joiner gets the host's save state (all 50 tested story values matched).
+- **Host loads a save:** everyone re-syncs to it.
+- **World interactions** (127 kinds of objects: doors, props, switches, many NPC gags): played on every player's game; 9/10 objects that visibly changed ended identical.
+- **Hosting / joining from the game's own menu**, by IP; disconnect detection.
+
+### 🟡 Works, needs review by more players
+- **Steam invites, Join Game and play over Steam P2P.** Lobby creation, Steam names and the friend list work on a real
+  account; the full invite → join → play path ran only on a simulated Steam. First real sessions welcome.
+- **Playing over the internet by IP** (only tested on one PC).
+- **3–4 players** (designed for up to 4; tested with 2).
+- **Levels other than the ones tested** (consulate, subway, Sushi Alley, Tiki Hotel, Wetworks, bachelor pad).
+
+### 🟠 Buggy but works
+- **Steam overlay** may not open in this old Direct3D 9 game; the menu then shows a friend list to invite from instead.
+- **Ambient NPCs and idle animations** run on each player's own clock, so they're out of step between players (harmless).
+- **Scripts with randomness** (e.g. the praying mantis) can play out slightly differently per player.
+- **Esc pause** pauses only your own game.
+- Other players **glide** (no walk animation) and you can **walk through** each other.
+- Developer note: in tests a second game copy occasionally quit silently during startup (cause unknown).
+
+### ⚪ Not tested yet
+- A full playthrough of the story in co-op.
+- Real two-account Steam sessions; real internet latency.
+- Minigames (highway, koi pond, pizza), Wedding Qake, the Flavour Nexus DLC content.
+- Typing an address with a real keyboard in the Join by IP page (the bot fills it directly).
+
+### ❌ Not synced
+- **Player-bound interactions** (234 kinds: picking up items, giving items to NPCs, NPCs reacting to or chasing the
+  player who used them) — only that player sees the result; others catch up when they rejoin or the host reloads.
+- **Inventories** — each player keeps their own items.
+- **NPC movement / AI, physics objects** — each game simulates its own.
+- **Minigames and Wedding Qake** (Wedding Qake keeps its own local split-screen mode).
+- Settings, achievements, extras unlocks (stay per player).
+
+## How it works
+
+- **Loader:** BepInEx 5.4.21 x86 on the game's Unity 4.7.2 Mono runtime; the plugin hooks game code with HarmonyX.
+- **Network:** host-authoritative. TCP for IP play; Steam P2P (old `ISteamNetworking` with relay) for Steam play, through
+  a friends-only lobby under Jazzpunk's own app id using the game's own Steamworks.NET. 20 Hz player state, 1 s keep-alive.
+- **Interactions:** every "use" in Jazzpunk goes through one method (`Player_Activate.Activate`). The mod sends it to
+  everyone, but only for objects whose scripts don't act on the player who pressed the key. That split comes from a
+  static census of all 370 interaction scripts (`tools-src/classify_activate.py`).
+- **Story:** the host saves into a separate file with the game's own save system and sends it; joiners load it with the
+  game's own load path (your real save slots are never touched).
+- **Menu:** the "Multiplayer" item is drawn by the game's own menu code, so it looks and navigates like the rest.
+
+## For developers
 
 | Path | What |
 |---|---|
-| `src/JazzpunkCoop/` | The plugin (C# 7.3, targets the game's own .NET 3.5 Mono). `build.sh` compiles with the .NET SDK's Roslyn against the game's `Managed` DLLs. |
-| `build/JazzpunkCoop.dll` | Build of the current source (sha256 `2114ae8317ce2998270d7553e13edbf8d7a31777b3e31cb9048a891f81dc2289`; `build.sh` is deterministic, so a rebuild must match). |
-| `install/BepInEx-entrypoint.txt` | The BepInEx config change Jazzpunk needs (default entrypoint crashes Unity 4). |
-| `harness/` | Bot test scripts: `run_level.sh` (single client scene dump), `two_clients.sh` (presence), `interact_test.sh` (interaction sync), `exit_test.sh` (client-triggered level exit), `late_join_test.sh` (story snapshot on join), `host_load_test.sh`, `config_test.sh`, `mp_menu_test.sh` (Multiplayer in the game menu), `steam_fake_test.sh` (Steam path on a fake Steam); `launch_b.sh` starts client B with a retry. Checkers in Python. |
-| `tools-src/` | `classify_activate.py` (static census of the 370 `Activate` receivers from decompiled code) and `gen_policy.py` (makes `Policy.cs`). |
-| `games/jazzpunk/` | `NOTES.md` (everything), `activate_census.tsv` (class -> world/player/level policy). |
+| `src/JazzpunkCoop/` | The plugin (C# 7.3, .NET 3.5). `build.sh` compiles with the .NET SDK's Roslyn against the game's `Managed` DLLs; deterministic. |
+| `build/JazzpunkCoop.dll` | Current build (SHA-256 `2114ae8317ce2998270d7553e13edbf8d7a31777b3e31cb9048a891f81dc2289`). |
+| `installer/` | The installer (WinForms, .NET Framework 4.8); `build_installer.sh` embeds the hash-checked BepInEx zip and the plugin. CLI: `--find`, `--install <dir>`, `--uninstall <dir>`. |
+| `harness/` | Automated two-client tests (bots drive the real game): presence, interactions, level exits, late join, host load, menu, config, fake-Steam, names. |
+| `tools-src/` | Interaction census and policy generator. |
+| `games/jazzpunk/NOTES.md` | The full lab notebook: every test, failure and fix, with sources. |
+| `docs/` | The website (GitHub Pages). |
 
-Not in the repo on purpose: game files, the two test copies, decompiled game code (`decomp/`, regenerate
-with `ilspycmd -p`), downloads, test screenshots, `local/`.
+Testing uses copies of the game whose company name in `jazzpunk_Data\mainData` is changed, so they never share the
+real game's settings and saves (details in `NOTES.md`). Decompiled game code and game files are not in this repo.
 
-## How it works (short)
+Built by Claude agents following the [coop-anything playbook](https://github.com/cranebeaker/coop-anything);
+AI agents continuing the work: read `CLAUDE.md`, then `games/jazzpunk/NOTES.md`.
 
-- **Loader:** BepInEx 5.4.21 x86 with the entrypoint moved to `Assembly-CSharp.dll` `SteamManager.Awake`.
-- **Transport:** TCP or Steam P2P (friends-only lobby, invites; `SteamLobby.cs`), host relays (`Net.cs`). Multiplayer entry in the game's own menu (`MultiplayerMenu.cs`). Config file + F8 menu (`Plugin.cs`, `Menu.cs`); bots use `-coopHost <port> [-coopBind <ip>]`, `-coopJoin <ip:port>`, `-coopName <name>`.
-- **Presence:** 20 Hz position/yaw/pitch; remote players drawn as the game's basic black human NPC
-  (mesh `polymsh2`, material `Human_NPC_01-human_white_tie_01`) harvested from the running game and cached in
-  `BepInEx/cache/coop_human_model.bin` (`Puppet.cs`). Name tags.
-- **Levels:** host-authoritative. Clients follow the host; any client level load becomes a request to the host (`LevelSync.cs`, untested).
-- **Story on join:** the host saves into `coop_snapshot.txt` with the game's own save broadcast and sends it; the joiner loads it with the game's own load path, keeps its own inventory and steps aside (`Snapshot.cs`).
-- **Interactions:** Harmony prefix on `Player_Activate.Activate` (the one choke point for "use"). Policy per
-  object from the census: `world` replays on every peer, `player` stays local, `level` runs on the host (`Interactions.cs`, `Policy.cs`).
-- **No focus pause:** vanilla opens the pause menu on window focus change; skipped during co-op.
-
-## Playing (once a build is ready for friends)
-
-Each player needs Jazzpunk: Director's Cut (Steam), BepInEx 5.4.21 x86 with the entrypoint change in
-`install/BepInEx-entrypoint.txt`, and `JazzpunkCoop.dll` in `BepInEx/plugins/`. In the game's main menu (or the
-pause menu) choose **Multiplayer**:
-- **Host Game**, then **Invite Steam Friends** (Steam overlay or pick a friend from the list). Friends accept the
-  Steam invite or use Join Game in the Steam friends list. The page lists everyone in the session by Steam name.
-  *Inviting and joining between two real accounts is not tested yet.*
-- or **Join by IP** (host's address and port, default 27960; the host must forward the port or use a VPN).
-F8 opens a small debug menu with the same options. Settings live in `BepInEx/config/jazzpunk.coop.cfg`. No installer yet.
-
-## Test setup (one PC, two clients)
-
-1. Copy `<game dir>` to `test-install/` and `test-install-b/` (git-ignored).
-2. In each copy's `windows\jazzpunk_Data\mainData`, replace the 16-byte company name `Necrophone Games`
-   (offset 178368 on this build) with `CoopTest-A Games` / `CoopTest-B Games`. Without this the copies share
-   the real game's registry PlayerPrefs and save folder. Keep `mainData.orig`.
-3. Install BepInEx 5.4.21 x86 into each `windows\` folder, launch once, apply `install/BepInEx-entrypoint.txt`.
-4. `sh src/JazzpunkCoop/build.sh <copy>/windows` then copy `out/JazzpunkCoop.dll` to each `BepInEx/plugins/`.
-5. Run a harness script, e.g. `sh harness/two_clients.sh Russian_Consolate_D_01`.
-
-## Results so far (automated, two real clients, loopback)
-
-- Presence (`two_clients.sh`): **11/11** in Russian_Consolate_D_01 (model harvested) and Subway_Station_D_01 (model from cache); puppet position error 0.000 m after settling; screenshots checked by eye.
-- Interactions (`interact_test.sh`, one object per receiver class, census v2): **44/44 delivered, 0 unresolved ids, 9/10 changed objects identical** on the client across five levels (ambient animation that already differed before use is excluded). Control run without replay: 0/3. The one miss is a script that uses `Random`. Census v2 (127 world / 234 player / 9 level) fixed a real bug where replays handed items (noodle bowl) to the wrong player. Details in `NOTES.md`.
-- Level exit fired by a client (`exit_test.sh`): **6/6**, host loads it and both end up together.
-- Story on late join (`late_join_test.sh`): **8/8**. Of 50 story keys the game reads back on load, 0 differ between host and late joiner (pigeon positions and keys vanilla never reloads are excluded). Control without the snapshot: 5 keys differ. Host loading a save mid-session (`host_load_test.sh`): 8/8, control 7 keys differ.
-- Config file + F8 menu, joining by pressing Join (`config_test.sh`): 11/11.
-- Multiplayer in the game's main menu, host and join by IP (`mp_menu_test.sh`): 11/11. Steam path on a fake Steam (UDP, fake SteamIDs; `steam_fake_test.sh`): late join 8/8, host loss detected in ~22 s. Real Steam (one account): lobby create/enter, Steam name in the player list, friend list, Stop Hosting all work; the overlay reported disabled when the exe is started directly (not via Steam); real invites/joins between two accounts **untested**.
-
-## Next steps
-
-1. Real two-account Steam test with a friend: invite, accept, Join Game, P2P play; check the overlay when launched from Steam.
-2. Story sync on more levels; periodic or event-driven resync.
-3. Player-bound interactions visible to others (items, NPCs reacting to the actor): NPC ownership by the host (playbook `actor-ownership.md`).
-4. Randomness in replayed scripts (seed `Random` per object id); find why client B sometimes exits during startup (`launch_b.sh` retries it).
-5. An installer (playbook `shipping-to-players.md`).
-6. Give back to coop-anything: directory entry, `games/jazzpunk/README.md`, playbook fixes (Unity 4 BepInEx entrypoint; PlayerPrefs/save sharing between test copies; JazzTool-style player helpers in effect census).
+Third-party: BepInEx, HarmonyX, MonoMod and Mono.Cecil (MIT), bundled in the installer with their license.

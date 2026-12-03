@@ -9,3 +9,5 @@ src/*/out/
 src/*/obj/
 src/*/bin/
 *.log
+test-install-c/
+.claude/

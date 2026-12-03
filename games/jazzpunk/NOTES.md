@@ -333,3 +333,15 @@ Test copy started directly (not through Steam), title screen, Multiplayer > Host
 - **Not tested:** `InviteUserToLobby` (no invite sent), accepting an invite, Join Game, `+connect_lobby` launch, real P2P packets between two accounts. Needs a friend with a second account.
 - Privacy slip: the first run's bot log printed the invite page's menu items, i.e. online friends' names, into the local log (git-ignored, not committed); its screenshot caught the invite page and was deleted unviewed. The bot log now redacts invite items and player names.
 - Regression after these changes: steam_fake 8/8 + timeout detected; names screenshots OK. Build sha256 `2114ae8317ce2998270d7553e13edbf8d7a31777b3e31cb9048a891f81dc2289`.
+
+## Phase 7: Shipping (2026-12-03)
+
+### Installer (`installer/`, observation)
+- WinForms, .NET Framework 4.8 (in Windows 10/11), compiled with Roslyn against the 4.8 reference assemblies; embeds the hash-checked BepInEx 5.4.21 x86 zip, `build/JazzpunkCoop.dll` and BepInEx's license (BepInEx 5 is **MIT**, not LGPL). SHA-256 `6205ca5fdbb75859e6f61f4b8bc4b3814a294309931f5db8ff6b9f482c771f71`.
+- Finds the game: Steam path from `HKCU\Software\Valve\Steam\SteamPath` / HKLM `InstallPath`, libraries from `steamapps\libraryfolders.vdf`, `appmanifest_250260.acf` `installdir`, fallback Uninstall key `Steam App 250260`. Accepts the game root or its `windows` folder. Warns if `jazzpunk.exe` is not the tested build.
+- Install: BepInEx files, plugin, license, `[Preloader.Entrypoint]` Assembly-CSharp.dll / SteamManager / Awake (edits an existing BepInEx.cfg in place), manifest `jazzpunk_coop_installed.txt` listing created files. Uninstall removes those, BepInEx's runtime cache/logs and our config (unless BepInEx was there before), and empty folders. Offers to restart as administrator on access denied. "Launch from Steam" = `steam://rungameid/250260`.
+- Test on a fresh isolated copy (`test-install-c`, company name `CoopTest-C Games`): `--find` found the real install (read only); `--install` -> game launched, BepInEx loaded the plugin, "Multiplayer" in the menu, BepInEx kept our entrypoint after regenerating its config; `--uninstall` -> file list identical to vanilla (Unity's own `output_log.txt` excluded). First uninstall left `BepInEx\cache\chainloader_typeloader.dat`; fixed (cache folder cleared).
+- GUI screenshot checked (black/orange style). Unsigned: SmartScreen warning expected.
+
+### Website (`docs/`, GitHub Pages)
+Single `index.html` styled after the game's title menu (owner's reference screenshot): drifting wavy-line background, red-orange title with white outline (Anton, narrowed), Yellowtail script menu that slides in item by item, white selection with mouse or arrow keys, red/white bars with climbing chevrons. No game assets or fonts are used. Sections: Download, Install, How to Play, What's Synced (fully synced / needs review / buggy but works / not tested / not synced), How it Works, Troubleshooting. Checked at 1280x720 and 375x812; no console errors.
