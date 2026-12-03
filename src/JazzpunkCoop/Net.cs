@@ -8,7 +8,7 @@ using System.Threading;
 namespace JazzpunkCoop
 {
     // Wire format: [u16 length][u8 type][payload]; length counts type+payload. Little-endian via BinaryWriter.
-    public enum MsgType : byte { Hello = 1, Welcome = 2, State = 3, Level = 4, Leave = 5, Names = 6, Interact = 7, InteractRequest = 8, Checkpoint = 9, LevelRequest = 10 }
+    public enum MsgType : byte { Hello = 1, Welcome = 2, State = 3, Level = 4, Leave = 5, Names = 6, Interact = 7, InteractRequest = 8, Checkpoint = 9, LevelRequest = 10, Snapshot = 11 }
 
     public class Msg
     {

@@ -238,3 +238,38 @@ Checker v2: objects that differed between clients *before* use are reported as a
 - Regression: presence `two_clients.sh` 11/11, level exit `exit_test.sh` 6/6.
 - Flake (observation, cause unknown): in the first Wetworks_03 run B never joined (host logged no join, no B report); the harness timed out. Rerun joined normally. Logs were overwritten by later runs. TODO: keep per-run copies of B's Unity `output_log.txt` and make the checker report "B never joined" explicitly.
 - Cost of census v2: fewer shared interactions (127 world classes). Player-bound effects (items, NPCs reacting to the actor, chases) are actor-only until NPC ownership sync exists (playbook `actor-ownership.md`).
+
+## Phase 5c: Story sync on join (2026-12-03)
+
+### How the game saves and loads (observation, decompiled code)
+- Save: `MainMenu.SaveGame` -> `PSSaveLoad.Save(level, "savedLevelStr")`, `"gameTimestamp"`, then `NecroTool.BroadcastAll("Save")`. Each saveable script writes tagged keys via `PSSaveLoad.Save(object, string)` -> `ES2.Save(value, LoadMenu._loadFileStr + "?tag=" + key)`. `ConsoleModes.SaveGame(file)` shows the pattern for saving into another file (swap `_loadFileStr`, restore).
+- Load: `LoadMenu.LoadFile(file)` reads `savedLevelStr`, sets `_fileLoadingStr`, `Application.LoadLevel`; `LoadMenu.OnLevelWasLoaded` swaps `_loadFileStr` and does `BroadcastAll("Load")`.
+- 35 classes implement `Save()`; most are player-bound for interactions (items, doors, phones), so the snapshot is what carries them.
+- **Vanilla gaps:** some keys are saved but never read back by the game itself, e.g. `CartridgeItem` has `Save()` but no `Load()` (`cartridgePickedUp`), `AI_PigeonMan.Load` restores `pigeonManComplete` but not `pigeonManSaid`. A normal single-player save/load loses these too.
+
+### Design (built, `Snapshot.cs`)
+- Host: delete then write `coop_snapshot.txt` in `persistentDataPath` (never the player's slots) exactly like `SaveGame`; send it in 30 KB chunks (`MsgType.Snapshot`). Sent to a joining client right after `Welcome` (Welcome now carries `snapshotComing`), and to everyone 3 s after the host loads a save (`LoadMenu.LoadFile` prefix).
+- Client: holds the file as pending until `MainMenu.Start` ran, then applies: if already in that level, in-place (`_loadFileStr` swap + `BroadcastAll("Load")`); else `LoadMenu.LoadFile("coop_snapshot.txt")` with `LevelSync.AllowLocalLoad`. The follow-the-host loop waits while a snapshot is expected or being applied.
+- Client keeps its own inventory: `ItemManager.EZLoad` skipped while applying. Position comes from the host's save (`myPos`), so the client then steps 1.6 m behind/beside the host if within 1 m.
+- QA hooks: `-coopNoSnapshot` (control), `PSSaveLoad.Save` capture into a verify dump (`coop_verify.txt`), and `PSSaveLoad.Exists/Load*` prefixes record which keys the game reads while applying.
+
+### QA method: `harness/late_join_test.sh` + `check_late_join.py`
+A hosts Russian_Consolate_D_01 and uses up to 10 objects whose scripts have both `Activate` and `Save` (`-botStory`); B starts 75 s later. 6 s after B applied the snapshot, both run the game's Save into a verify file and log every key/value, twice 3 s apart. Compared: keys the game reads back on load, minus player keys (`myPos`, `myAngles`, `myPar`, items, timestamp) and minus ambient keys (changed between the two dumps).
+
+### First run (before the loaded-keys / ambient filter)
+Snapshot 3164 bytes, applied by loading the level from it; client kept its inventory and stepped aside 1.61 m. 57/73 keys equal. The 16 differences: `cartridgePickedUp` and `pigeonManSaid` (never read back by vanilla Load, see above) and 14 `rusPigeon*` positions/rotations (flying pigeons). This is why the checker now restricts to read-back, non-ambient keys.
+
+### Results (build sha256 `9ff5923980d2d5747ebd5c7ef50632515be39f73aaa3cee6cd9d7a95d9efef0e`)
+| run | result |
+|---|---|
+| `late_join_test.sh` Russian_Consolate_D_01 | **8/8**. 73 story keys saved; 50 are read back by the game's own Load; 14 ambient (pigeons); **0 of 50 differ** between host and late joiner. Client kept own inventory, stood 1.61 m from host. |
+| control, B with `-coopNoSnapshot` | 5/5: B differs from A in 5 keys — `froggerFrog_talkCountNum`, `froggerItem_usedBln`, `pigeonManComplete` (read back by Load, carried by the snapshot in the real run) and `cartridgePickedUp`, `pigeonManSaid` (never read back by vanilla). |
+| regression `two_clients.sh` / `exit_test.sh` | 11/11, 6/6 |
+
+Keys saved but never read back by vanilla Load in this level (not compared, also lost by a normal save/load): cartridgeEjected, cartridgePickedUp, cerealAngles, cerealPos, pigeonManSaid, pizzaLaptopPrevPlayerPos/Rot, rusPigeon* (pigeons).
+
+### Not done / limits
+- Only tested on one level, one late join. Host loading a save mid-session (resend to all) is built but **untested**.
+- Story state between joins is still carried only by interaction replay + level follow; no periodic resync. A client that misses something (player-bound interaction by the other player) diverges until the next snapshot.
+- Client inventory is its own; items the story needs that only the host picked up are not shared.
+- Snapshot also overwrites client-side state the client changed itself (it is a full host-authoritative load).

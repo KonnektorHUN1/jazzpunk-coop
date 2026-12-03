@@ -4,8 +4,8 @@ A BepInEx plugin that adds online co-op to Jazzpunk: Director's Cut (Steam appid
 Unity 4.7.2f1, Mono, 32-bit). Built by Claude agents following the
 [coop-anything playbook](https://github.com/cranebeaker/coop-anything) (`AGENTS.md`).
 
-**Not playable with friends yet.** Two copies of the game connect, see each other, and share most world
-interactions; story progress, items and internet play (Steam) are not done.
+**Not playable with friends yet.** Two copies of the game connect, see each other, share world interactions and level exits, and a
+player who joins late gets the host's story progress. Shared items and internet play (Steam) are not done.
 
 ## For the next agent: start here
 
@@ -21,9 +21,9 @@ interactions; story progress, items and internet play (Steam) are not done.
 | Path | What |
 |---|---|
 | `src/JazzpunkCoop/` | The plugin (C# 7.3, targets the game's own .NET 3.5 Mono). `build.sh` compiles with the .NET SDK's Roslyn against the game's `Managed` DLLs. |
-| `build/JazzpunkCoop.dll` | Build of the current source (sha256 `9524d55c2d1731132415a4d636a129cf5db7cf120b0801109b2e70fb8ac560e2`; `build.sh` is deterministic, so a rebuild must match). |
+| `build/JazzpunkCoop.dll` | Build of the current source (sha256 `9ff5923980d2d5747ebd5c7ef50632515be39f73aaa3cee6cd9d7a95d9efef0e`; `build.sh` is deterministic, so a rebuild must match). |
 | `install/BepInEx-entrypoint.txt` | The BepInEx config change Jazzpunk needs (default entrypoint crashes Unity 4). |
-| `harness/` | Bot test scripts: `run_level.sh` (single client scene dump), `two_clients.sh` (presence), `interact_test.sh` (interaction sync), `exit_test.sh` (client-triggered level exit). Checkers in Python. |
+| `harness/` | Bot test scripts: `run_level.sh` (single client scene dump), `two_clients.sh` (presence), `interact_test.sh` (interaction sync), `exit_test.sh` (client-triggered level exit), `late_join_test.sh` (story snapshot on join). Checkers in Python. |
 | `tools-src/` | `classify_activate.py` (static census of the 370 `Activate` receivers from decompiled code) and `gen_policy.py` (makes `Policy.cs`). |
 | `games/jazzpunk/` | `NOTES.md` (everything), `activate_census.tsv` (class -> world/player/level policy). |
 
@@ -38,6 +38,7 @@ with `ilspycmd -p`), downloads, test screenshots, `local/`.
   (mesh `polymsh2`, material `Human_NPC_01-human_white_tie_01`) harvested from the running game and cached in
   `BepInEx/cache/coop_human_model.bin` (`Puppet.cs`). Name tags.
 - **Levels:** host-authoritative. Clients follow the host; any client level load becomes a request to the host (`LevelSync.cs`, untested).
+- **Story on join:** the host saves into `coop_snapshot.txt` with the game's own save broadcast and sends it; the joiner loads it with the game's own load path, keeps its own inventory and steps aside (`Snapshot.cs`).
 - **Interactions:** Harmony prefix on `Player_Activate.Activate` (the one choke point for "use"). Policy per
   object from the census: `world` replays on every peer, `player` stays local, `level` runs on the host (`Interactions.cs`, `Policy.cs`).
 - **No focus pause:** vanilla opens the pause menu on window focus change; skipped during co-op.
@@ -57,10 +58,11 @@ with `ilspycmd -p`), downloads, test screenshots, `local/`.
 - Presence (`two_clients.sh`): **11/11** in Russian_Consolate_D_01 (model harvested) and Subway_Station_D_01 (model from cache); puppet position error 0.000 m after settling; screenshots checked by eye.
 - Interactions (`interact_test.sh`, one object per receiver class, census v2): **44/44 delivered, 0 unresolved ids, 9/10 changed objects identical** on the client across five levels (ambient animation that already differed before use is excluded). Control run without replay: 0/3. The one miss is a script that uses `Random`. Census v2 (127 world / 234 player / 9 level) fixed a real bug where replays handed items (noodle bowl) to the wrong player. Details in `NOTES.md`.
 - Level exit fired by a client (`exit_test.sh`): **6/6**, host loads it and both end up together.
+- Story on late join (`late_join_test.sh`): **8/8**. Of 50 story keys the game reads back on load, 0 differ between host and late joiner (pigeon positions and keys vanilla never reloads are excluded). Control without the snapshot: 5 keys differ.
 
 ## Next steps
 
-1. Story state on join / level change: host `NecroTool.BroadcastAll("Save")` into a temp ES2 file, send it, client loads + `BroadcastAll("Load")`.
+1. Story sync beyond the join: test the host-loads-a-save resend; more levels; periodic or event-driven resync.
 2. Player-bound interactions visible to others (items, NPCs reacting to the actor): NPC ownership by the host (playbook `actor-ownership.md`).
 3. Randomness in replayed scripts (seed `Random` per object id) and keep per-run client logs in the harness (one unexplained failed join).
 4. Steam P2P / invites instead of raw TCP; then an installer (playbook `shipping-to-players.md`).

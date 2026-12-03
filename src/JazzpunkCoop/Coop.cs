@@ -22,6 +22,10 @@ namespace JazzpunkCoop
         public readonly Dictionary<int, Puppet> Puppets = new Dictionary<int, Puppet>();
         public readonly Dictionary<int, string> Names = new Dictionary<int, string>();
         string _hostLevel; // client: level the host is in
+        bool _awaitingSnapshot; // client: host said a snapshot follows the Welcome
+        public float SnapshotDoneAt = -1;
+        bool _offsetPending; float _offsetUntil;
+        float _resendAt = -1; // host: resend snapshot after loading a save
         public string HostLevel { get { return _hostLevel; } }
         float _nextSend;
         PlayerController _pc; Camera _cam;
@@ -35,6 +39,7 @@ namespace JazzpunkCoop
             for (int i = 0; i < a.Length; i++)
             {
                 if (a[i] == "-coopNoReplay") Interactions.NoReplay = true;
+                if (a[i] == "-coopNoSnapshot") Snapshot.NoSnapshot = true;
                 if (i + 1 >= a.Length) continue;
                 if (a[i] == "-coopHost") hostPort = int.Parse(a[i + 1]);
                 if (a[i] == "-coopJoin") join = a[i + 1];
@@ -65,7 +70,33 @@ namespace JazzpunkCoop
             HumanModel.TryHarvest();
             foreach (var p in Puppets.Values) if (p) Destroy(p.gameObject);
             Puppets.Clear();
-            if (Net != null && Net.IsHost) SendLevel();
+            if (Net != null && Net.IsHost)
+            {
+                SendLevel();
+                if (Snapshot.HostSavingForLoad) { Snapshot.HostSavingForLoad = false; _resendAt = Time.realtimeSinceStartup + 3f; }
+            }
+            Snapshot.OnLevelLoaded();
+        }
+
+        public void SnapshotDone(string level)
+        {
+            _awaitingSnapshot = false; _hostLevel = level; SnapshotDoneAt = Time.realtimeSinceStartup;
+            _offsetPending = true; _offsetUntil = Time.realtimeSinceStartup + 15f;
+        }
+
+        // After loading the host's save we stand where the host stood: step aside.
+        void OffsetFromHost()
+        {
+            if (!_offsetPending || Snapshot.ClientApplying || Application.isLoadingLevel) return;
+            if (Time.realtimeSinceStartup > _offsetUntil) { _offsetPending = false; return; }
+            var pc = LocalPlayer; PlayerState host;
+            if (!pc || !Remote.TryGetValue(0, out host) || host.Level != Application.loadedLevelName) return;
+            _offsetPending = false;
+            Vector3 d = pc.transform.position - host.Pos; d.y = 0;
+            if (d.magnitude >= 1f) return;
+            Vector3 back = Quaternion.Euler(0, host.Yaw, 0) * new Vector3(0.8f, 0, -1.4f);
+            pc.transform.position = host.Pos + back;
+            Plugin.Log.LogInfo("COOP stepped aside from host after snapshot (" + back.magnitude.ToString("F2") + " m)");
         }
 
         void SendNames()
@@ -85,9 +116,13 @@ namespace JazzpunkCoop
         {
             if (Net == null) return;
             foreach (var m in Net.Drain()) Handle(m);
+            Snapshot.Tick();
+            if (!Net.IsHost && Snapshot.Pending != null && MenuReady && !Application.isLoadingLevel) Snapshot.ApplyPending();
+            if (Net.IsHost && _resendAt >= 0 && Time.realtimeSinceStartup >= _resendAt) { _resendAt = -1; Snapshot.Send(null); }
+            OffsetFromHost();
 
             // Client: follow the host's level once the game has booted to the menu.
-            if (!Net.IsHost && MenuReady && _hostLevel != null && _hostLevel != Application.loadedLevelName && !Application.isLoadingLevel)
+            if (!Net.IsHost && MenuReady && !_awaitingSnapshot && !Snapshot.ClientApplying && Snapshot.Pending == null && _hostLevel != null && _hostLevel != Application.loadedLevelName && !Application.isLoadingLevel)
             {
                 Plugin.Log.LogInfo("COOP following host to " + _hostLevel);
                 LevelSync.AllowLocalLoad = true;
@@ -141,13 +176,15 @@ namespace JazzpunkCoop
                         var peer = Net.FindClient(m.From);
                         string lvl = Application.loadedLevelName;
                         int id = m.From;
-                        Net.Send(peer, MsgType.Welcome, w => { w.Write(id); w.Write(lvl); });
+                        bool snap = Snapshot.CanMake;
+                        Net.Send(peer, MsgType.Welcome, w => { w.Write(id); w.Write(lvl); w.Write(snap); });
                         Plugin.Log.LogInfo("COOP player " + id + " (" + n + ") joined");
                         SendNames();
+                        if (snap) Snapshot.Send(peer);
                     }
                     break;
                 case MsgType.Welcome:
-                    Net.SetLocalId(r.ReadInt32()); _hostLevel = r.ReadString();
+                    Net.SetLocalId(r.ReadInt32()); _hostLevel = r.ReadString(); _awaitingSnapshot = r.ReadBoolean();
                     Plugin.Log.LogInfo("COOP welcomed as " + Net.LocalId + ", host in " + _hostLevel);
                     break;
                 case MsgType.Names:
@@ -183,6 +220,9 @@ namespace JazzpunkCoop
                 case MsgType.InteractRequest:
                 case MsgType.Checkpoint:
                     Interactions.Handle(this, m, r);
+                    break;
+                case MsgType.Snapshot:
+                    if (!Net.IsHost) Snapshot.Receive(r);
                     break;
                 case MsgType.LevelRequest:
                     LevelSync.HandleRequest(this, m, r);

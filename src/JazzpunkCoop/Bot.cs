@@ -18,6 +18,8 @@ namespace JazzpunkCoop
         float _nextReport; Vector3 _walkOrigin; int _walkLeg = -1; float _legT;
         Camera _shotCam;
         float _exitAt = -1; bool _exited;
+        float _storyAt = -1; int _storyMax = 10; float _nextStory; int _storyIdx = -1; readonly List<GameObject> _storyTargets = new List<GameObject>();
+        float _saveCmpDelay = -1; bool _saveCmpSent; float _save2At = -1;
         float _actAt = -1; int _actMax = 15; float _nextAct; int _actIdx = -1; float _checkpointAt = -1; bool _checkpointed;
         readonly List<GameObject> _actTargets = new List<GameObject>();
         readonly Dictionary<string, string> _before = new Dictionary<string, string>();
@@ -35,6 +37,8 @@ namespace JazzpunkCoop
                 if (a[i] == "-botReport" && i + 1 < a.Length) _report = a[i + 1];
                 if (a[i] == "-botShot" && i + 2 < a.Length) { _shotAt = float.Parse(a[i + 1]); _shotFile = a[i + 2]; }
                 if (a[i] == "-botQuitAfter" && i + 1 < a.Length) _quitAt = float.Parse(a[i + 1]);
+                if (a[i] == "-botStory" && i + 2 < a.Length) { _storyAt = float.Parse(a[i + 1]); _storyMax = int.Parse(a[i + 2]); }
+                if (a[i] == "-botSaveCmp" && i + 1 < a.Length) _saveCmpDelay = float.Parse(a[i + 1]);
                 if (a[i] == "-botExit" && i + 1 < a.Length) _exitAt = float.Parse(a[i + 1]);
                 if (a[i] == "-botInteract" && i + 2 < a.Length) { _actAt = float.Parse(a[i + 1]); _actMax = int.Parse(a[i + 2]); }
             }
@@ -63,6 +67,22 @@ namespace JazzpunkCoop
             if (_walkAt >= 0 && !_walked && t >= _walkAt) Walk(pc, t);
 
             if (_shotAt >= 0 && !_shot && t >= _shotAt) { _shot = true; Shot(coop); }
+
+            if (_storyAt >= 0 && t >= _storyAt && Time.realtimeSinceStartup >= _nextStory && _storyIdx < _storyTargets.Count) StoryStep();
+            if (_saveCmpDelay >= 0 && !_saveCmpSent && coop.SnapshotDoneAt > 0 && !Snapshot.ClientApplying
+                && Application.loadedLevelName == coop.HostLevel && Time.realtimeSinceStartup - coop.SnapshotDoneAt >= _saveCmpDelay)
+            {
+                _saveCmpSent = true;
+                coop.Net.Broadcast(Net.Build(MsgType.Checkpoint, w => w.Write("savecmp")), -1);
+                OnCheckpoint("savecmp");
+            }
+
+            if (_save2At >= 0 && Time.realtimeSinceStartup >= _save2At)
+            {
+                _save2At = -1;
+                foreach (var l in Snapshot.VerifyDump()) Line("SAVE2 " + l);
+                Line("SAVE2END");
+            }
 
             if (_exitAt >= 0 && !_exited && t >= _exitAt)
             {
@@ -167,8 +187,50 @@ namespace JazzpunkCoop
 
         public void BeforeRemote(string id, GameObject go) { Remember(id, go); }
 
+        static bool HasMethod(Type t, string n)
+        {
+            return t.GetMethod(n, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic) != null;
+        }
+
+        // Host bot: use objects whose scripts both react to "use" and save state (story progress).
+        void StoryStep()
+        {
+            _nextStory = Time.realtimeSinceStartup + 3f;
+            if (_storyIdx < 0)
+            {
+                var ids = new SortedDictionary<string, GameObject>(StringComparer.Ordinal);
+                foreach (MonoBehaviour m in FindObjectsOfType(typeof(MonoBehaviour)))
+                {
+                    if (!m || !m.gameObject.activeInHierarchy || m.GetComponent<Puppet>() || m is PlayerController) continue;
+                    var ty = m.GetType();
+                    if (!HasMethod(ty, "Save") || !HasMethod(ty, "Activate")) continue;
+                    if (Interactions.PolicyOf(m.gameObject) == "level") continue;
+                    ids[ObjectId.Of(m.gameObject)] = m.gameObject;
+                }
+                foreach (var kv in ids) { if (_storyTargets.Count >= _storyMax) break; _storyTargets.Add(kv.Value); Line("STORYPICK " + kv.Key + " policy=" + Interactions.PolicyOf(kv.Value)); }
+                Line("STORYLIST " + ids.Count + " saveable+usable, using " + _storyTargets.Count);
+                _storyIdx = 0;
+                return;
+            }
+            var go = _storyTargets[_storyIdx++];
+            if (!go) { Line("STORY gone"); return; }
+            bool runLocal = Interactions.Local(go);
+            if (runLocal) go.SendMessage("Activate", SendMessageOptions.DontRequireReceiver);
+            Line("STORY " + ObjectId.Of(go) + " local=" + runLocal);
+            if (_storyIdx >= _storyTargets.Count) Line("STORYDONE");
+        }
+
         public void OnCheckpoint(string tag)
         {
+            if (tag == "savecmp")
+            {
+                var dump = Snapshot.VerifyDump();
+                foreach (var l in dump) Line("SAVE " + l);
+                if (Snapshot.LoadedKeys.Count > 0) Line("LOADEDKEYS " + string.Join(",", new List<string>(Snapshot.LoadedKeys.Keys).ToArray()));
+                _save2At = Time.realtimeSinceStartup + 3f; // second dump: keys that change on their own are ambient
+                Line("SAVEEND " + dump.Count + " keys, snapshotsApplied=" + Snapshot.AppliedCount + " sent=" + Snapshot.Sent + " noSnapshot=" + Snapshot.NoSnapshot + " level=" + Application.loadedLevelName);
+                return;
+            }
             _checkpointed = true;
             foreach (var id in _order)
             {
