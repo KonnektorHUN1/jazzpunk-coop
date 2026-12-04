@@ -186,7 +186,7 @@
   <h1 class="logo"><span>JAZZPUNK</span></h1>
   <p class="subtitle">Co-op Mod</p>
   <p class="tag">Unofficial fan mod: play <em>Jazzpunk: Director's Cut</em> together online — Steam invites or join by IP.
-    <span class="badge">ALPHA 0.3.0</span></p>
+    <span class="badge">ALPHA 0.4.0</span></p>
 
   <div class="body">
   <nav class="menu" aria-label="Sections">
@@ -265,10 +265,14 @@ Method = Awake</pre></li>
     <ul>
       <li><strong>Seeing each other</strong> — other players appear as the game's black, white-tie human with a name tag, in the right place.</li>
       <li><strong>Levels</strong> — the host chooses, everyone follows; a level exit taken by anyone moves everyone.</li>
+      <li><strong>Story progress from anyone</strong> — when any player advances the story (an NPC quest, an item used on someone, a gag finished), everyone gets it within seconds.</li>
       <li><strong>Story progress on join</strong> — late joiners get the host's progress.</li>
       <li><strong>Host loads a save</strong> — everyone re-syncs to it.</li>
       <li><strong>World interactions</strong> — doors, props, switches and many NPC gags play out on everyone's game.</li>
       <li><strong>Host / join from the game's menu</strong>, by IP; disconnects are detected.</li>
+      <li><strong>No walking through each other</strong> — you get gently pushed apart.</li>
+      <li><strong>Every level loads for everyone</strong> — 13 story levels pass the two-player test; in minigame levels each player plays their own.</li>
+      <li><strong>Fell out of the world?</strong> You're put back next to a teammate.</li>
     </ul>
 
     <h3 class="review">Works — needs review by more players</h3>
@@ -276,30 +280,32 @@ Method = Awake</pre></li>
       <li><strong>Steam invites, Join Game and Steam P2P play</strong> (works on a simulated Steam; real lobbies and names work).</li>
       <li><strong>Internet play by IP</strong> (tested on one PC only).</li>
       <li><strong>3–4 players</strong> (designed for 4, tested with 2).</li>
-      <li><strong>Levels beyond the ones tested</strong> (consulate, subway, Sushi Alley, Tiki Hotel, Wetworks, bachelor pad).</li>
+      <li><strong>The grocery store level</strong> (loads for everyone; the test bot saw no players there).</li>
     </ul>
 
     <h3 class="buggy">Buggy, but works</h3>
     <ul>
       <li>The <strong>Steam overlay</strong> may not open in this old game — the menu's friend list works instead.</li>
       <li><strong>Ambient NPCs and idle animations</strong> are out of step between players.</li>
-      <li><strong>Random gags</strong> (e.g. the praying mantis) can play out slightly differently for each player.</li>
+      <li><strong>Random gags</strong> (e.g. the praying mantis) start from the same seed but can still play out slightly differently.</li>
       <li><strong>Esc</strong> pauses only your own game.</li>
-      <li>Other players <strong>glide</strong> (no walk animation) and you can walk through each other.</li>
+      <li>When someone else does a player-bound thing you get the <strong>result</strong> (door open, quest done), not the gag.</li>
+      <li>By design: other players <strong>slide</strong> around, like every character in Jazzpunk.</li>
     </ul>
 
     <h3 class="untested">Not tested yet</h3>
     <ul>
       <li>A full story playthrough in co-op.</li>
       <li>Real two-account Steam sessions and real internet latency.</li>
-      <li>Minigames (highway, koi pond, pizza), Wedding Qake, Flavour Nexus content.</li>
+      <li>Playing inside the minigames, Wedding Qake, Flavour Nexus content.</li>
     </ul>
 
     <h3 class="no">Not synced</h3>
     <ul>
-      <li><strong>Player-bound actions</strong> — picking up items, giving items to NPCs, NPCs reacting to or chasing the
-        player who used them: only that player sees it.</li>
-      <li><strong>Inventories</strong> — everyone keeps their own items.</li>
+      <li><strong>Player-bound gags</strong> — picking up items, NPCs reacting to or chasing the player who used them:
+        only that player sees the show (the story progress is shared).</li>
+      <li><strong>Inventories</strong> — everyone keeps their own items and can pick up their own copy.</li>
+      <li><strong>Sitting, the Tiki elevator, the koi train, pizza VR</strong> — your own.</li>
       <li><strong>NPC movement, physics objects</strong> — each game runs its own.</li>
       <li><strong>Minigames and Wedding Qake</strong> (Wedding Qake keeps its own local split-screen).</li>
       <li>Settings, achievements, extras unlocks.</li>

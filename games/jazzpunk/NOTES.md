@@ -345,3 +345,65 @@ Test copy started directly (not through Steam), title screen, Multiplayer > Host
 
 ### Website (`docs/`, GitHub Pages)
 Single `index.html` styled after the game's title menu (owner's reference screenshot): drifting wavy-line background, red-orange title with white outline (Anton, narrowed), Yellowtail script menu that slides in item by item, white selection with mouse or arrow keys, red/white bars with climbing chevrons. No game assets or fonts are used. Sections: Download, Install, How to Play, What's Synced (fully synced / needs review / buggy but works / not tested / not synced), How it Works, Troubleshooting. Checked at 1280x720 and 375x812; no console errors.
+
+## Session 2026-12-04: second PC, story sync from any player, level sweep, 0.4.0
+
+### Workspace on a second PC (observation)
+- Fresh clone; game installed from Steam (buildid 2159353, `jazzpunk.exe` sha256 `cdf38de9…06ab`, same as phase 0).
+- `test-install/`, `test-install-b/`: full copies, `mainData` company name patched at offset 178368 (orig `ecbd7de9…`, A `f1db96b6…`, B `b611f448…`); BepInEx 5.4.21 x86 zip hash matched the pinned `f89f3f6b…`.
+- `[Steam] Enabled = false` written into both copies' `jazzpunk.coop.cfg` **before** the first launch, so no bot ever creates a lobby on the owner's account.
+- `ilspycmd 9.1` needs the .NET 8 runtime; this PC only has .NET 10: `DOTNET_ROLL_FORWARD=Major` works. Decompile counts identical (1846 / 409 / 109).
+- `build.sh` with SDK 10.0.401's Roslyn produced a **byte-identical** `JazzpunkCoop.dll` (`2114ae83…`) to the committed 0.3.0 build. Pass the csc path as 2nd arg (the script defaults to 10.0.300).
+- 0.3.0 regression on this PC: presence 11/11, exit 6/6, late_join 8/8, interact 5/5, host_load 8/8, config 11/11, mp_menu 11/11, steam_fake 8/8.
+
+### Owner decision
+- **No walk animation for puppets.** Every character in Jazzpunk slides around; that is the game's look. Gliding puppets are correct, not a bug.
+
+### Story sync from any player (built, `StorySync.cs`)
+Problem: 234 of 370 `Activate` classes are player-bound (actor only), so story progress made by a client never reached the host, and the next host snapshot (late join, host loads a save) wiped it.
+Design:
+- Every 2 s each peer calls `Save()` on every MonoBehaviour that has one (reflection, walking base classes; same set `BroadcastAll("Save")` reaches), with the `PSSaveLoad.Save` prefix capturing key/value/owner component **in memory** (the real ES2 write is skipped). Checked first: no `Save()` in the game has side effects (only reads into locals), and nothing story-related writes ES2/PlayerPrefs outside `PSSaveLoad.Save`.
+- A key that changed and then held still for one poll is sent (`MsgType.StoryDelta`, typed values: string/bool/int/float/Vector3/string[] — the only types `PSSaveLoad.Save` handles). Client → host; host applies and relays. Keys changing in >= 4 polls are ambient and never sent. Player keys (`myPos`, `myAngles`, `myPar`, items, timestamp, level) never sent.
+- Receiver: if its own value differs (Vector3 0.05 m / float 0.01 tolerance), writes all its current keys plus the change into `coop_story.txt` (never the player's slots), swaps `LoadMenu._loadFileStr`, and calls the game's own `Load()` only on the components that own the changed keys. Baseline is then re-taken so nothing echoes back.
+- **Private classes** (read every `Load()` in the decompiled game): their state is the acting player's own, or their `Load()` is not repeatable; never sent, never Load()ed: `BenchSitControl, SitController, EatSitControl, VIPSitControl, DirSitController` (Load calls `Activate` = sits the local player down), `KoiTrain` (grabs the local camera), `PizzaLaptop` (puts the local player in VR), `PizzaCutter, PizzaShovel` (Load calls `Activate` = picks it up into the local hand), `PackageItem`, `CerealItem` (Load instantiates a whistle every time), `PigeonFlyer` (pigeons scatter when anyone walks near; first run ping-ponged their positions), `Elevator` + keys `tikiElevPos/Angles` (first Tiki run: B rode it up, A's elevator moved then came back; a ridden physical object stays per player).
+- QA flags: `-coopNoStory` (control), `-botSaveCmpAt <t>`, bot lines `STORYSYNC`, `PRIVATEKEYS`.
+
+QA: `harness/story_sync_test.sh <level>` + `check_story_sync.py`. A hosts, B joins early, **B** (the client) uses up to 10 objects with both `Activate` and `Save` (incl. player-bound ones), both dump their save keys at B's t=70 s; compared: keys read back by vanilla Load, minus player, private, ambient, and keys no Load reads back.
+
+| run | result |
+|---|---|
+| Russian_Consolate_D_01 | 6/6, 0 of 33 keys differ (froggerFrog_talkCountNum, froggerItem_usedBln, cartridgePickedUp went B -> A) |
+| control, `-coopNoStory` on both | 4/4: A differs from B in froggerFrog_talkCountNum, froggerItem_usedBln |
+| Sushi_Alley_02g | 6/6, 0 of 22 (blockReturnSlotTiki_usedBln, sushiOpt_beenToRestaurantBln, sushiGreeter_saidNoShoesBln, sushiKidney_pickedUpBln B -> A) |
+| tiki_hotel_2 | 6/6, 0 of 121 (receptionist, bell, return slot, high heels B -> A) |
+| bachelor_pad_02 | 6/6, 0 of 109 (jello spoon, dishes B -> A) |
+
+Not shareable by design of the game (vanilla save/load loses them too): keys no `Load()` reads, e.g. `cartridgePickedUp`, `tikiTelescopeBondUsed` (static field, 6 telescopes write one key, no Load). Vanilla bug: `VaseController.Save` writes a string, `Load` reads it as an array, so `sushVaseHitArr` grows by one "SA:" per save/load cycle (the join snapshot included); the checker ignores it.
+
+Limit: `Load()` restores *state*, not the animation/gag the other player saw; the second player gets the result (door open, NPC done, quest flag), not the show.
+
+### Shared items (decision, no code)
+Picking up is player-bound: each player can take their own copy of an item, and what used to block co-op — *using* it (giving it to an NPC, finishing a gag) — is now shared by story sync. Moving items between players would fight that "everyone gets a copy" behaviour, so no item transfer was built.
+
+### Players can't walk through each other (built, `Coop.PushApart`)
+No collider on puppets on purpose: a moving collider could set off trigger volumes (level exits, gags) on the wrong game, and would block the use-raycast. Instead the local player is pushed out of any puppet closer than 0.6 m horizontally (within 1.5 m height), through the game's own `CharacterController.Move` (walls still block), max 4 m/s. Config `[Player] Collision` (default true).
+QA `harness/collide_test.sh`: B teleports exactly onto A (`-botStepInto 15`): distance 0.11 m -> 0.76 m one second later, stays. 3/3.
+
+### Shared random seed for replayed interactions (built)
+Right before a `world` Activate runs on any peer (actor's prefix and every replay), `UnityEngine.Random.seed` = FNV-1a of the object id. Random calls made inside `Activate` itself now match; later ones (Invoke'd methods, Update) still diverge. Measured: interact test Sushi_Alley_02g still 2/3 — `Props/MantisLemonaid/Mantis` (PrayingMantis) still diverges, so its randomness is in the later Invoke'd methods; the seed did not fix it. Kept (harmless, helps scripts that roll inside Activate).
+
+### Esc pause (decision, no code)
+Kept local. The game uses `Time.timeScale == 0` as "a menu is open" in dozens of places (MainMenu draws only then, HUDs/timers hide, input locks), so running the world under an open pause menu would break the menu itself.
+
+### Level sweep (`harness/level_sweep.sh`, presence test per level)
+| result | levels |
+|---|---|
+| 11/11 | Subway_Station_D_01, Russian_Consolate_D_01, Sushi_Alley_02g, Temple_01, Subway_Part_Trois, tiki_hotel_2, Wetworks_03, tiki_hotel_night_1, travel_map, Subway_Part_Quatre, bachelor_pad_02, beatUpCar, Director_Intestines_01 (after the fix below) |
+| client follows the host into the level, no exceptions; no `PlayerController`, so no puppet (minigame: each plays their own) | Subway_Part_Deux, koi_pond_03, pizza, highway, tiki_hotel_room_separated_1 |
+| loads and client follows, but the bot saw no player movement and no puppets (only one report tick: the player object likely appears later or is a different controller) — **unknown, not investigated** | groceryStore |
+
+**Bug found (existed in 0.3.0):** Director_Intestines_01: after the join snapshot the client "stepped aside" 1.61 m from the host onto a spot with no solid floor and fell forever (y = -520 and falling). Fixes: (1) step-aside now tries 5 offsets and needs a non-trigger collider within 0.6 m of the host's floor height (still picked a bad spot in the Director level: the ray hits something that the CharacterController falls through — cause unknown); (2) **fall rescue**: not grounded for 5 s and >= 30 m below a teammate in the same level -> moved next to that teammate. Rerun: B fell, was rescued, 11/11.
+
+### Regression on the final 0.4.0 build (sha256 `e506644a143e865804d6c9a2271fc718eaddbeb3ba2da9c331e87443e0b7cfe2`, deterministic)
+presence 11/11 · exit 6/6 · late_join 8/8 · late_join control 5/5 · interact consulate 5/5 · interact Sushi Alley 4/5 (mantis, as in 0.3.0) · host_load 8/8 · config 11/11 · mp_menu 11/11 · steam_fake 8/8 · story sync 4 levels 6/6 each · collide 3/3 · Director presence 11/11. No client start failures this session (~45 launches).
+Installer 0.4.0 (sha256 `6c9476dc736cc0eea54ac7691ab4315273e1820dee8815264a1ef9dbf3051d7c`) on a fresh isolated copy `test-install-c` (`CoopTest-C Games`): `--install` -> game launched, "Jazzpunk Coop 0.4.0 loaded", entrypoint kept; `--uninstall` -> file list identical to vanilla.

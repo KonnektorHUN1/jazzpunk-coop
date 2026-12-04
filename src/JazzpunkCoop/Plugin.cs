@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace JazzpunkCoop
 {
-    [BepInPlugin("jazzpunk.coop", "Jazzpunk Coop", "0.3.0")]
+    [BepInPlugin("jazzpunk.coop", "Jazzpunk Coop", "0.4.0")]
     public class Plugin : BaseUnityPlugin
     {
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -16,7 +16,7 @@ namespace JazzpunkCoop
         internal ConfigEntry<string> Mode, HostAddress, PlayerName, Bind;
         internal ConfigEntry<int> Port;
         internal ConfigEntry<KeyCode> MenuKey;
-        internal ConfigEntry<bool> SteamEnabled;
+        internal ConfigEntry<bool> SteamEnabled, PlayerCollision;
 
         void Awake()
         {
@@ -27,6 +27,7 @@ namespace JazzpunkCoop
             Port = Config.Bind("Network", "Port", 27960, "TCP port. The host must allow it through the firewall/router.");
             Bind = Config.Bind("Network", "Bind", "", "Host mode: local address to listen on. Empty = all interfaces.");
             PlayerName = Config.Bind("Player", "Name", "player", "Name shown above your head.");
+            PlayerCollision = Config.Bind("Player", "Collision", true, "Players can't walk through each other (you get gently pushed out).");
             MenuKey = Config.Bind("UI", "MenuKey", KeyCode.F8, "Opens the co-op menu.");
             SteamEnabled = Config.Bind("Steam", "Enabled", true, "Host a friends-only Steam lobby (invites, Join Game) when hosting, and accept Steam invites.");
 
@@ -39,7 +40,7 @@ namespace JazzpunkCoop
             new Harmony("jazzpunk.coop").PatchAll(typeof(Plugin).Assembly);
             MultiplayerMenu.InitBot();
             SteamLobby.ParseCommandLine();
-            Log.LogInfo("Jazzpunk Coop 0.3.0 loaded");
+            Log.LogInfo("Jazzpunk Coop 0.4.0 loaded");
         }
     }
 

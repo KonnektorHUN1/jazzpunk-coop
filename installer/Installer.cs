@@ -20,14 +20,14 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Jazzpunk Co-op Installer")]
 [assembly: AssemblyProduct("Jazzpunk Co-op (unofficial fan mod)")]
-[assembly: AssemblyVersion("0.3.0.0")]
+[assembly: AssemblyVersion("0.4.0.0")]
 
 namespace JazzpunkCoopInstaller
 {
     static class Core
     {
         public const string AppId = "250260";
-        public const string ModVersion = "0.3.0";
+        public const string ModVersion = "0.4.0";
         public const string TestedExeSha256 = "cdf38de9bf3df435255f42577eb53f0f9e2e20a11814cba51500669e959f06ab"; // Steam build 2159353
         public const string Manifest = "jazzpunk_coop_installed.txt";
         public static readonly StringBuilder Log = new StringBuilder();

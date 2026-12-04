@@ -18,6 +18,8 @@ namespace JazzpunkCoop
         float _nextReport; Vector3 _walkOrigin; int _walkLeg = -1; float _legT;
         Camera _shotCam;
         float _exitAt = -1; bool _exited;
+        float _saveCmpAt = -1; bool _saveCmpAtDone;
+        float _stepIntoAt = -1; bool _steppedInto;
         float _storyAt = -1; int _storyMax = 10; float _nextStory; int _storyIdx = -1; readonly List<GameObject> _storyTargets = new List<GameObject>();
         float _saveCmpDelay = -1; bool _saveCmpSent; float _save2At = -1; int _saveCmpN = 1;
         float _gameSaveAt = -1, _gameLoadAt = -1; string _gameFile = "cooptest"; bool _gameSaved, _gameLoaded;
@@ -38,6 +40,8 @@ namespace JazzpunkCoop
                 if (a[i] == "-botReport" && i + 1 < a.Length) _report = a[i + 1];
                 if (a[i] == "-botShot" && i + 2 < a.Length) { _shotAt = float.Parse(a[i + 1]); _shotFile = a[i + 2]; }
                 if (a[i] == "-botQuitAfter" && i + 1 < a.Length) _quitAt = float.Parse(a[i + 1]);
+                if (a[i] == "-botStepInto" && i + 1 < a.Length) _stepIntoAt = float.Parse(a[i + 1]);
+                if (a[i] == "-botSaveCmpAt" && i + 1 < a.Length) _saveCmpAt = float.Parse(a[i + 1]);
                 if (a[i] == "-botStory" && i + 2 < a.Length) { _storyAt = float.Parse(a[i + 1]); _storyMax = int.Parse(a[i + 2]); }
                 if (a[i] == "-botSaveCmp" && i + 1 < a.Length) _saveCmpDelay = float.Parse(a[i + 1]);
                 if (a[i] == "-botSaveCmpN" && i + 1 < a.Length) _saveCmpN = int.Parse(a[i + 1]);
@@ -75,6 +79,19 @@ namespace JazzpunkCoop
 
             if (_shotAt >= 0 && !_shot && t >= _shotAt) { _shot = true; Shot(coop); }
 
+            foreach (var sl in StorySync.TakeLog()) Line("STORYSYNC " + sl);
+            if (_stepIntoAt >= 0 && !_steppedInto && t >= _stepIntoAt)
+            {
+                // Collision QA: stand exactly where the host's puppet stands; push-apart must move us out.
+                foreach (var p in coop.Puppets.Values)
+                    if (p && p.gameObject.activeSelf) { _steppedInto = true; pc.transform.position = p.ShownPlayerPos; Line("STEPINTO puppet " + p.Id + " at " + V(p.ShownPlayerPos)); break; }
+            }
+            if (_saveCmpAt >= 0 && !_saveCmpAtDone && t >= _saveCmpAt)
+            {
+                _saveCmpAtDone = true;
+                coop.Net.Broadcast(Net.Build(MsgType.Checkpoint, w => w.Write("savecmp")), -1);
+                OnCheckpoint("savecmp");
+            }
             if (_storyAt >= 0 && t >= _storyAt && Time.realtimeSinceStartup >= _nextStory && _storyIdx < _storyTargets.Count) StoryStep();
             if (_gameSaveAt >= 0 && !_gameSaved && t >= _gameSaveAt) { _gameSaved = true; ConsoleModes.SaveGame(_gameFile); Line("GAMESAVE " + _gameFile); }
             if (_gameLoadAt >= 0 && !_gameLoaded && _gameSaved && t >= _gameLoadAt) { _gameLoaded = true; Line("GAMELOAD " + _gameFile); ConsoleModes.LoadGame(_gameFile); }
@@ -229,9 +246,11 @@ namespace JazzpunkCoop
             {
                 var dump = Snapshot.VerifyDump();
                 foreach (var l in dump) Line("SAVE " + l);
+                Line("PRIVATEKEYS " + string.Join(",", StorySync.PrivateKeyList().ToArray()));
                 if (Snapshot.LoadedKeys.Count > 0) Line("LOADEDKEYS " + string.Join(",", new List<string>(Snapshot.LoadedKeys.Keys).ToArray()));
                 _save2At = Time.realtimeSinceStartup + 3f; // second dump: keys that change on their own are ambient
-                Line("SAVEEND " + dump.Count + " keys, snapshotsApplied=" + Snapshot.AppliedCount + " sent=" + Snapshot.Sent + " noSnapshot=" + Snapshot.NoSnapshot + " level=" + Application.loadedLevelName);
+                Line("SAVEEND " + dump.Count + " keys, snapshotsApplied=" + Snapshot.AppliedCount + " sent=" + Snapshot.Sent + " noSnapshot=" + Snapshot.NoSnapshot + " level=" + Application.loadedLevelName
+                    + " storySent=" + StorySync.Sent + " storyReceived=" + StorySync.Received + " storyApplied=" + StorySync.Applied + "/" + StorySync.AppliedKeys + " storyUnknown=" + StorySync.Unknown + " ambient=" + StorySync.AmbientCount + " noStory=" + StorySync.Disabled);
                 return;
             }
             _checkpointed = true;

@@ -169,7 +169,12 @@ namespace JazzpunkCoop
     [HarmonyPatch(typeof(PSSaveLoad), "Save", new[] { typeof(object), typeof(string) })]
     static class CaptureSavePatch
     {
-        static void Prefix(object valueObj, string idStr) { Snapshot.Capture(valueObj, idStr); }
+        static bool Prefix(object valueObj, string idStr)
+        {
+            if (StorySync.Record(valueObj, idStr)) return false; // story poll: captured in memory, no disk write
+            Snapshot.Capture(valueObj, idStr);
+            return true;
+        }
     }
 
     [HarmonyPatch]

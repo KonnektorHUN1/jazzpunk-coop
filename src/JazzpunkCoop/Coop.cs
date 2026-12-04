@@ -27,6 +27,7 @@ namespace JazzpunkCoop
         bool _offsetPending; float _offsetUntil;
         float _resendAt = -1; // host: resend snapshot after loading a save
         public string HostLevel { get { return _hostLevel; } }
+        public bool AwaitingSnapshot { get { return _awaitingSnapshot; } }
         float _nextSend;
         PlayerController _pc; Camera _cam;
         const float SendInterval = 0.05f;
@@ -43,6 +44,7 @@ namespace JazzpunkCoop
             {
                 if (a[i] == "-coopNoReplay") Interactions.NoReplay = true;
                 if (a[i] == "-coopNoSnapshot") Snapshot.NoSnapshot = true;
+                if (a[i] == "-coopNoStory") StorySync.Disabled = true;
                 if (a[i] == "-coopOff") mode = "Off";
                 if (i + 1 >= a.Length) continue;
                 if (a[i] == "-coopHost") { mode = "Host"; port = int.Parse(a[i + 1]); }
@@ -134,6 +136,7 @@ namespace JazzpunkCoop
                 if (Snapshot.HostSavingForLoad) { Snapshot.HostSavingForLoad = false; _resendAt = Time.realtimeSinceStartup + 3f; }
             }
             Snapshot.OnLevelLoaded();
+            StorySync.OnLevelLoaded();
         }
 
         public void SnapshotDone(string level)
@@ -152,9 +155,49 @@ namespace JazzpunkCoop
             _offsetPending = false;
             Vector3 d = pc.transform.position - host.Pos; d.y = 0;
             if (d.magnitude >= 1f) return;
-            Vector3 back = Quaternion.Euler(0, host.Yaw, 0) * new Vector3(0.8f, 0, -1.4f);
-            pc.transform.position = host.Pos + back;
-            Plugin.Log.LogInfo("COOP stepped aside from host after snapshot (" + back.magnitude.ToString("F2") + " m)");
+            // Only step onto real floor: the Director level, for one, has no floor 1.6 m behind the spawn.
+            foreach (var off in new[] { new Vector3(0.8f, 0, -1.4f), new Vector3(-0.8f, 0, -1.4f), new Vector3(1.4f, 0, 0), new Vector3(-1.4f, 0, 0), new Vector3(0, 0, 1.4f) })
+            {
+                Vector3 back = Quaternion.Euler(0, host.Yaw, 0) * off;
+                float floorY;
+                if (!GroundBelow(host.Pos + back, out floorY) || Mathf.Abs(floorY - GroundOr(host.Pos)) > 0.6f) continue;
+                pc.transform.position = host.Pos + back;
+                Plugin.Log.LogInfo("COOP stepped aside from host after snapshot (" + back.magnitude.ToString("F2") + " m)");
+                return;
+            }
+            Plugin.Log.LogInfo("COOP no floor next to host: not stepping aside (push-apart separates us)");
+        }
+
+        // First non-trigger collider below p (from 1 m above, up to 3 m down).
+        static bool GroundBelow(Vector3 p, out float y)
+        {
+            y = 0; float best = float.MaxValue; bool found = false;
+            foreach (var h in Physics.RaycastAll(p + Vector3.up, Vector3.down, 4f))
+            {
+                if (h.collider.isTrigger || h.collider is CharacterController) continue;
+                if (h.distance < best) { best = h.distance; y = h.point.y; found = true; }
+            }
+            return found;
+        }
+        static float GroundOr(Vector3 p) { float y; return GroundBelow(p, out y) ? y : p.y - 1f; }
+
+        // Fell out of the world (falling 5 s and 30 m below a teammate in this level): go to that teammate.
+        float _airSince = -1;
+        void FallRescue()
+        {
+            var pc = LocalPlayer; if (!pc || Snapshot.ClientApplying || Application.isLoadingLevel) { _airSince = -1; return; }
+            var cc = pc.GetComponent<CharacterController>(); if (!cc || !cc.enabled) { _airSince = -1; return; }
+            if (cc.isGrounded) { _airSince = -1; return; }
+            if (_airSince < 0) { _airSince = Time.realtimeSinceStartup; return; }
+            if (Time.realtimeSinceStartup - _airSince < 5f) return;
+            foreach (var s in Remote.Values)
+            {
+                if (s.Level != Application.loadedLevelName || s.Pos.y < pc.transform.position.y + 30f) continue;
+                pc.transform.position = s.Pos + Quaternion.Euler(0, s.Yaw, 0) * new Vector3(0, 0.2f, -1f);
+                _airSince = -1;
+                Plugin.Log.LogWarning("COOP fell out of the world: moved next to player " + s.Id);
+                return;
+            }
         }
 
         void SendNames()
@@ -181,6 +224,7 @@ namespace JazzpunkCoop
             if (!Net.IsHost && Snapshot.Pending != null && MenuReady && !Application.isLoadingLevel) Snapshot.ApplyPending();
             if (Net.IsHost && _resendAt >= 0 && Time.realtimeSinceStartup >= _resendAt) { _resendAt = -1; Snapshot.Send(null); }
             OffsetFromHost();
+            StorySync.Tick(this);
 
             // Client: follow the host's level once the game has booted to the menu.
             if (!Net.IsHost && MenuReady && !_awaitingSnapshot && !Snapshot.ClientApplying && Snapshot.Pending == null && _hostLevel != null && _hostLevel != Application.loadedLevelName && !Application.isLoadingLevel)
@@ -197,6 +241,31 @@ namespace JazzpunkCoop
                 if (st != null) Net.Broadcast(EncodeState(st), -1);
             }
             UpdatePuppets();
+            PushApart();
+            FallRescue();
+        }
+
+        // Players can't stand inside each other: push the local player out of any puppet, through the game's own
+        // CharacterController (so walls still block). No physics collider on puppets: nothing for triggers to see.
+        const float PersonalSpace = 0.6f;
+        void PushApart()
+        {
+            if (!Plugin.I.PlayerCollision.Value || Snapshot.ClientApplying || _offsetPending) return;
+            var pc = LocalPlayer; if (!pc) return;
+            var cc = pc.GetComponent<CharacterController>(); if (!cc || !cc.enabled) return;
+            Vector3 me = pc.transform.position;
+            foreach (var p in Puppets.Values)
+            {
+                if (!p || !p.gameObject.activeSelf) continue;
+                Vector3 other = p.ShownPlayerPos;
+                if (Mathf.Abs(other.y - me.y) > 1.5f) continue;
+                Vector3 d = me - other; d.y = 0;
+                float dist = d.magnitude;
+                if (dist >= PersonalSpace) continue;
+                if (dist < 0.01f) d = (pc.transform.position.x + p.Id) % 2 < 1 ? Vector3.right : Vector3.left; // exactly on top: pick a side
+                float push = Mathf.Min(PersonalSpace - dist, 4f * Time.deltaTime); // at most 4 m/s
+                cc.Move(d.normalized * push);
+            }
         }
 
         public PlayerController LocalPlayer
@@ -287,6 +356,9 @@ namespace JazzpunkCoop
                     break;
                 case MsgType.Snapshot:
                     if (!Net.IsHost) Snapshot.Receive(r);
+                    break;
+                case MsgType.StoryDelta:
+                    StorySync.Handle(this, m, r);
                     break;
                 case MsgType.LevelRequest:
                     LevelSync.HandleRequest(this, m, r);

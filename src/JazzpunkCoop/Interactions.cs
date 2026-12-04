@@ -137,6 +137,7 @@ namespace JazzpunkCoop
                 net.Broadcast(Net.Build(MsgType.Interact, w => { w.Write(net.LocalId); w.Write(id); Wv(w, pos); }), -1);
                 Sent++;
                 Plugin.Log.LogInfo("COOP interact out " + policy + " " + id);
+                SeedFor(id); // vanilla Activate runs right after this returns
                 return true;
             }
             if (policy == "level" && !net.IsHost)
@@ -149,6 +150,15 @@ namespace JazzpunkCoop
             }
             Plugin.Log.LogInfo("COOP interact local-only " + policy + " " + id);
             return true;
+        }
+
+        // Same UnityEngine.Random seed on every peer right before a shared Activate: random choices made
+        // immediately (e.g. PrayingMantis timings) come out the same. Later random calls still diverge.
+        static void SeedFor(string id)
+        {
+            uint h = 2166136261;
+            foreach (char c in id) { h ^= c; h *= 16777619; }
+            UnityEngine.Random.seed = (int)h;
         }
 
         static void Wv(BinaryWriter w, Vector3 v) { w.Write(v.x); w.Write(v.y); w.Write(v.z); }
@@ -171,6 +181,7 @@ namespace JazzpunkCoop
                         if (Coop.I.Bot != null) Coop.I.Bot.BeforeRemote(id, go);
                         if (NoReplay) return;
                         Replaying = true;
+                        SeedFor(id);
                         try { go.SendMessage("Activate", SendMessageOptions.DontRequireReceiver); Applied++; }
                         catch (Exception e) { Plugin.Log.LogWarning("COOP interact replay threw: " + e.Message); }
                         finally { Replaying = false; }
