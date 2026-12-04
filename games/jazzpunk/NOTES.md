@@ -407,3 +407,5 @@ Kept local. The game uses `Time.timeScale == 0` as "a menu is open" in dozens of
 ### Regression on the final 0.4.0 build (sha256 `e506644a143e865804d6c9a2271fc718eaddbeb3ba2da9c331e87443e0b7cfe2`, deterministic)
 presence 11/11 · exit 6/6 · late_join 8/8 · late_join control 5/5 · interact consulate 5/5 · interact Sushi Alley 4/5 (mantis, as in 0.3.0) · host_load 8/8 · config 11/11 · mp_menu 11/11 · steam_fake 8/8 · story sync 4 levels 6/6 each · collide 3/3 · Director presence 11/11. No client start failures this session (~45 launches).
 Installer 0.4.0 (sha256 `6c9476dc736cc0eea54ac7691ab4315273e1820dee8815264a1ef9dbf3051d7c`) on a fresh isolated copy `test-install-c` (`CoopTest-C Games`): `--install` -> game launched, "Jazzpunk Coop 0.4.0 loaded", entrypoint kept; `--uninstall` -> file list identical to vanilla.
+
+Published 2026-12-04 (owner approved): `main` at ac52a18, GitHub release v0.4.0 with installer, plugin DLL and SHA256SUMS; the "latest" download link serves the 0.4.0 installer (hash checked); Pages rebuilt from ac52a18.
